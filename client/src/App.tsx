@@ -1,34 +1,38 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense } from 'react';
+import { lazyRetry } from './lib/network';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import AppErrorBoundary from './components/AppErrorBoundary';
+import BootScreen from './components/BootScreen';
 import { useAuth } from './context/AuthContext';
 import './store/api/featuredProductApi';
 import './store/api/siteSettingsApi';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const UsersPage = lazy(() => import('./pages/UsersPage'));
-const ClientsPage = lazy(() => import('./pages/ClientsPage'));
-const CoClientsPage = lazy(() => import('./pages/CoClientsPage'));
-const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
-const ProductsPage = lazy(() => import('./pages/ProductsPage'));
-const CommandsPage = lazy(() => import('./pages/CommandsPage'));
-const HorairesPage = lazy(() => import('./pages/HorairesPage'));
-const ClientFeedbacksPage = lazy(() => import('./pages/ClientFeedbacksPage'));
-const NewsletterPage = lazy(() => import('./pages/NewsletterPage'));
-const FeaturedProductsPage = lazy(() => import('./pages/FeaturedProductsPage'));
-const SiteSettingsPage = lazy(() => import('./pages/SiteSettingsPage'));
-const QrScannerPage = lazy(() => import('./pages/QrScannerPage'));
-const NouveauDepotPage = lazy(() => import('./pages/NouveauDepotPage'));
-const DepotContractPage = lazy(() => import('./pages/DepotContractPage'));
+const Dashboard = lazyRetry(() => import('./pages/Dashboard'));
+const UsersPage = lazyRetry(() => import('./pages/UsersPage'));
+const ClientsPage = lazyRetry(() => import('./pages/ClientsPage'));
+const CoClientsPage = lazyRetry(() => import('./pages/CoClientsPage'));
+const CategoriesPage = lazyRetry(() => import('./pages/CategoriesPage'));
+const ProductsPage = lazyRetry(() => import('./pages/ProductsPage'));
+const CommandsPage = lazyRetry(() => import('./pages/CommandsPage'));
+const HorairesPage = lazyRetry(() => import('./pages/HorairesPage'));
+const ClientFeedbacksPage = lazyRetry(() => import('./pages/ClientFeedbacksPage'));
+const NewsletterPage = lazyRetry(() => import('./pages/NewsletterPage'));
+const FeaturedProductsPage = lazyRetry(() => import('./pages/FeaturedProductsPage'));
+const SiteSettingsPage = lazyRetry(() => import('./pages/SiteSettingsPage'));
+const QrScannerPage = lazyRetry(() => import('./pages/QrScannerPage'));
+const NouveauDepotPage = lazyRetry(() => import('./pages/NouveauDepotPage'));
+const DepotContractPage = lazyRetry(() => import('./pages/DepotContractPage'));
 
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, bootstrapping } = useAuth();
-  if (bootstrapping) return null;
+  if (bootstrapping) return <BootScreen />;
   return isAuthenticated ? <Navigate to="/" replace /> : <>{children}</>;
 };
 
 function App() {
+  const { pathname } = useLocation();
   return (
     <Routes>
       <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
@@ -37,6 +41,8 @@ function App() {
         element={
           <ProtectedRoute>
             <Layout>
+              {/* A page that cannot load (bad network) shows a message inside the layout, not a white screen. */}
+              <AppErrorBoundary inline key={pathname}>
               <Suspense fallback={<div className="h-[60vh] animate-pulse rounded-card bg-bd-lilac/50" aria-busy="true" aria-label="Chargement" />}>
               <Routes>
                 <Route path="/" element={<Dashboard />} />
@@ -59,6 +65,7 @@ function App() {
                 <Route path="/newsletter" element={<NewsletterPage />} />
               </Routes>
               </Suspense>
+              </AppErrorBoundary>
             </Layout>
           </ProtectedRoute>
         }

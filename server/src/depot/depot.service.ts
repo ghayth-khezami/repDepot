@@ -701,6 +701,17 @@ export class DepotService {
     };
   }
 
+  /**
+   * The déposant's own contract PDF, opened from the link in the WhatsApp message. The tracking token
+   * (long random secret, already the key of his suivi page) is the only access key.
+   */
+  async contractPdfByToken(token: string): Promise<{ buffer: Buffer; filename: string }> {
+    if (!/^[A-Za-z0-9_-]{22,64}$/.test(token)) throw new NotFoundException("Contrat introuvable.");
+    const c = await this.prisma.depositRequest.findUnique({ where: { trackingToken: token }, select: { id: true } });
+    if (!c) throw new NotFoundException("Contrat introuvable.");
+    return this.contractPdf(c.id);
+  }
+
   async contractPdf(id: string): Promise<{ buffer: Buffer; filename: string }> {
     await this.ensureRefs(id);
     const c = await this.getContract(id);

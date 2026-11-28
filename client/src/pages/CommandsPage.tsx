@@ -20,6 +20,7 @@ import AddressMapSelector from '../components/AddressMapSelector';
 import ClientCombobox from '../features/commands/ClientCombobox';
 import ProductMultiPicker from '../features/commands/ProductMultiPicker';
 import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { Command } from '../store/api/commandApi';

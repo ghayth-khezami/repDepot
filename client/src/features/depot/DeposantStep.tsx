@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { lazyRetry } from '../../lib/network';
 import { GenderPicker } from '../../components/PersonIllustration';
 import {
   AlertTriangle,
@@ -17,7 +18,7 @@ import { Button, Card, InfoNote, PhoneField, SegmentedControl, Skeleton, TextFie
 import { validateDeposant, type DepotDraft, type DeposantErrors, type DraftDispatch } from './draft';
 import DeposantsList from './DeposantsList';
 
-const LocationPicker = lazy(() => import('../../components/LocationPicker'));
+const LocationPicker = lazyRetry(() => import('../../components/LocationPicker'));
 
 export default function DeposantStep({
   draft,

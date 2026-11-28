@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import PinLockScreen from './PinLockScreen';
+import BootScreen from './BootScreen';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -9,9 +10,7 @@ interface ProtectedRouteProps {
 const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   const { isAuthenticated, isAdmin, bootstrapping, locked } = useAuth();
 
-  if (bootstrapping) {
-    return null;
-  }
+  if (bootstrapping) return <BootScreen />;
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

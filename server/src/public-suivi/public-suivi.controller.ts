@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Header, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Header, Param, Post, Res, UseGuards } from "@nestjs/common";
+import { Response } from "express";
+import { DepotService } from "../depot/depot.service";
 import { DeposantPushService } from "./deposant-push.service";
 import { DeposantPushDto, DeposantUnsubscribeDto } from "./dto/deposant-push.dto";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -15,7 +17,19 @@ export class PublicSuiviController {
     private readonly suivi: PublicSuiviService,
     private readonly push: DeposantPushService,
     private readonly payments: PaymentRequestService,
+    private readonly depots: DepotService,
   ) {}
+
+  @Get(":token/contrat.pdf")
+  @ApiOperation({ summary: "The déposant's contract PDF (link sent on WhatsApp; the tracking token is the key)" })
+  async contractPdf(@Param("token") token: string, @Res() res: Response) {
+    const { buffer, filename } = await this.depots.contractPdfByToken(token);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${filename.replace(/[^\w.-]/g, "")}"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.send(buffer);
+  }
 
   @Get(":token/payment-requests")
   @Header("Cache-Control", "private, no-store")

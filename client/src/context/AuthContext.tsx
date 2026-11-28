@@ -77,6 +77,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     setToken(storedToken);
     let cancelled = false;
+    // Known admin on this device: open the app at once (no waiting on a bad connection); the session
+    // is still checked below and a rejected token logs out.
+    try {
+      const known = JSON.parse(localStorage.getItem('user') || 'null') as User | null;
+      if (known?.role === 'ADMIN') {
+        setUser(known);
+        setBootstrapping(false);
+      }
+    } catch {
+      /* no stored user */
+    }
 
     fetchMe()
       .unwrap()

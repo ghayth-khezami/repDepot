@@ -45,7 +45,16 @@ function useAuthedObjectUrl(path: string | null) {
 
 /** WhatsApp to the déposant: greeting + tracking link only (the contract PDF is attached on phones). */
 export function whatsappMessage(c: DepotContract) {
-  return `${greeting(c.deposant)} 👋\nVous pouvez suivre vos articles ici : ${c.trackingUrl}\nBien cordialement, Madame Khezami — Bébé Dépôt 💜`;
+  return [
+    `${greeting(c.deposant)} 👋`,
+    `Merci pour votre confiance ! Voici votre contrat de dépôt${c.contractNumber ? ` N° ${c.contractNumber}` : ''} :`,
+    `📄 ${c.trackingUrl}/contrat`,
+    '',
+    'Suivez vos articles en direct (vendus, paiements) ici :',
+    `👉 ${c.trackingUrl}`,
+    '',
+    'Bien cordialement, Madame Khezami — Bébé Dépôt 💜',
+  ].join('\n');
 }
 
 export function whatsappLink(c: DepotContract) {
@@ -220,22 +229,12 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
     }
   };
 
-  /** Phone: native share sheet → WhatsApp with the PDF attached + message. Elsewhere: wa.me with the message. */
-  const sendWhatsapp = async () => {
-    const text = whatsappMessage(c);
-    setBusy('share');
-    try {
-      const blob = await fetchAuthedBlob(`/depots/${c.id}/contract.pdf`);
-      const file = new File([blob], `contrat-${c.contractNumber}.pdf`, { type: 'application/pdf' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text });
-        return;
-      }
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return; // share sheet closed
-    } finally {
-      setBusy(null);
-    }
+  /**
+   * Opens WhatsApp directly on THIS déposant's chat (his number), message ready: greeting, link to his
+   * contract PDF and to his suivi. (WhatsApp cannot attach a file to a given number from a link, so the
+   * contract travels as its personal link — it opens the PDF in one tap.)
+   */
+  const sendWhatsapp = () => {
     window.open(whatsappLink(c), '_blank', 'noopener,noreferrer');
   };
 
@@ -289,7 +288,7 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
             <Button variant="violet" icon={Download} loading={busy === 'pdf'} disabled={!!busy} onClick={() => run('pdf', () => downloadAuthed(`/depots/${c.id}/contract.pdf`, `contrat-${c.contractNumber}.pdf`))}>
               Télécharger PDF
             </Button>
-            <Button variant="success" icon={MessageCircle} loading={busy === 'share'} disabled={!!busy} onClick={() => void sendWhatsapp()}>
+            <Button variant="success" icon={MessageCircle} disabled={!!busy} onClick={sendWhatsapp} title={`Envoyer le contrat et le suivi sur WhatsApp au +216 ${c.deposant.phone}`}>
               WhatsApp
             </Button>
             <Button

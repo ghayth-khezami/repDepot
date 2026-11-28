@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyRetry } from '../../lib/network';
 import { Save } from 'lucide-react';
 import { useUpdateCoClientMutation } from '../../store/api/coClientApi';
 import type { DeposantOverview } from '../../store/api/depotApi';
@@ -6,7 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { apiErrorMessage } from '../../lib/apiError';
 import { BottomSheet, Button, PhoneField, Skeleton, TextField } from '../../components/ui';
 
-const LocationPicker = lazy(() => import('../../components/LocationPicker'));
+const LocationPicker = lazyRetry(() => import('../../components/LocationPicker'));
 import { GenderPicker } from '../../components/PersonIllustration';
 
 /** Edit a déposant: name, Femme/Homme illustration, phone, email, address, RIB. */
