@@ -18,6 +18,7 @@ import { cn } from '../../lib/cn';
 import { BottomSheet, Button, EmptyState, Skeleton, StickyActionBar } from '../../components/ui';
 import { useConfirmDialog } from '../../components/ConfirmDialog';
 import StageControl from '../products/StageControl';
+import { civility, greeting, salutation } from '../../lib/civility';
 
 type Tab = 'EN_VENTE' | 'VENDU' | 'PAYE';
 type Item = DeposantOverview['products'][number];
@@ -259,6 +260,7 @@ function Body({ d, onClose }: { d: DeposantOverview; onClose: () => void }) {
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-black uppercase tracking-[0.16em] text-white/75">Déposant N° {d.number}</p>
             <h2 className="truncate text-[22px] font-extrabold leading-tight">
+              {civility(d.gender) ? <span className="font-bold text-white/85">{civility(d.gender)} </span> : null}
               {d.firstName} {d.lastName}
             </h2>
           </div>
@@ -281,7 +283,13 @@ function Body({ d, onClose }: { d: DeposantOverview; onClose: () => void }) {
           <a href={`tel:+216${d.phone}`} aria-label="Appeler" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 active:scale-95">
             <Phone size={18} aria-hidden />
           </a>
-          <a href={`https://wa.me/216${d.phone}`} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 active:scale-95">
+          {/* WhatsApp opens with a respectful greeting: « Bonjour Madame Ben Ali, » */}
+          <a
+            href={`https://wa.me/216${d.phone}?text=${encodeURIComponent(`${greeting(d)}\n\n\nBien cordialement, Madame Khezami — Bébé Dépôt 💜`)}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`WhatsApp à ${salutation(d)}`}
+            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 active:scale-95">
             <MessageCircle size={18} aria-hidden />
           </a>
           <button type="button" onClick={() => setEditing(true)} className="bd-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-white px-3.5 text-sm font-extrabold text-[#6D28D9] active:scale-95">

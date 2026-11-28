@@ -332,6 +332,8 @@ export class DepotService {
       phone: d.phoneNumber,
       email: d.email,
       address: d.address,
+      lat: d.lat,
+      lng: d.lng,
       rib: d.RIB,
       createdAt: d.createdAt,
       contracts: d.depositRequests.map(({ trackingToken, ...c }) => ({ ...c, hasTracking: !!trackingToken })),

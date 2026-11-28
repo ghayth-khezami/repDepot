@@ -5,7 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { emptySummary, NotifySummary, onProductStatusChanged, ProductStatusChanged } from "../common/domain-events";
 import { EmailService } from "../notification/email.service";
 import { productSplit, trackingUrl } from "../depot/depot.service";
-import { DeposantEvent, renderDeposantMessage } from "../notification/deposant-templates";
+import { DeposantEvent, deposantSalutation, renderDeposantMessage } from "../notification/deposant-templates";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{22,64}$/;
 
@@ -98,7 +98,7 @@ export class DeposantPushService implements OnModuleInit, OnModuleDestroy {
         shopAmountMillimes: true,
         depositorAmountMillimes: true,
         coclientId: true,
-        coClient: { select: { firstName: true, email: true } },
+        coClient: { select: { firstName: true, lastName: true, gender: true, email: true } },
         depositRequest: { select: { trackingToken: true } },
       },
     });
@@ -109,6 +109,7 @@ export class DeposantPushService implements OnModuleInit, OnModuleDestroy {
     for (const p of products) {
       const msg = renderDeposantMessage(event, {
         prenom: p.coClient?.firstName ?? "",
+        salutation: deposantSalutation(p.coClient ?? {}),
         produit: p.productName,
         ref: p.ref,
         // What the déposant receives (sale price minus the shop commission).

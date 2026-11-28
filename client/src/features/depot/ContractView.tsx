@@ -17,6 +17,7 @@ import { useToast } from '../../context/ToastContext';
 import { Button, Card, InfoNote, Money, StatusChip, buttonClass, GradientIconTile } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import stampUrl from '../../assets/stamp.png';
+import { greeting } from '../../lib/civility';
 import LabelPrintSheet from '../products/LabelPrintSheet';
 
 const frDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -44,8 +45,7 @@ function useAuthedObjectUrl(path: string | null) {
 
 /** WhatsApp to the déposant: greeting + tracking link only (the contract PDF is attached on phones). */
 export function whatsappMessage(c: DepotContract) {
-  const civ = c.deposant.gender === 'F' ? 'Madame' : c.deposant.gender === 'M' ? 'Monsieur' : 'Madame, Monsieur';
-  return `Salut ${civ} ${c.deposant.lastName} 👋\nVous pouvez suivre vos articles ici : ${c.trackingUrl}`;
+  return `${greeting(c.deposant)} 👋\nVous pouvez suivre vos articles ici : ${c.trackingUrl}\nBien cordialement, Madame Khezami — Bébé Dépôt 💜`;
 }
 
 export function whatsappLink(c: DepotContract) {

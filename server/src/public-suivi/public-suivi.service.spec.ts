@@ -83,16 +83,16 @@ describe("PublicSuiviService", () => {
     for (const secret of [SECRET_PHONE, SECRET_EMAIL, SECRET_ADDRESS, SECRET_RIB, "Ben Ali", "note interne", "contract-uuid", "co-1", "PrixAchat", "barcode"]) {
       expect(json).not.toContain(secret);
     }
-    // The query itself only selects first/last name from the déposant.
+    // The query itself only selects first/last name (+ Femme/Homme for « Madame / Monsieur ») from the déposant.
     const select = findUnique.mock.calls[0][0].select;
-    expect(Object.keys(select.coClient.select).sort()).toEqual(["firstName", "lastName"]);
+    expect(Object.keys(select.coClient.select).sort()).toEqual(["firstName", "gender", "lastName"]);
   });
 
   it("returns exactly the whitelisted shape", async () => {
     const { service } = setup(fullRow);
     const res = await service.getByToken(TOKEN);
     expect(Object.keys(res).sort()).toEqual(["contract", "deposant", "items", "shop", "totals"]);
-    expect(res.deposant).toEqual({ firstName: "Sarra", lastInitial: "B" });
+    expect(res.deposant).toEqual({ firstName: "Sarra", lastInitial: "B", civility: null });
     expect(Object.keys(res.contract).sort()).toEqual(["depositDate", "durationMonths", "expiresAt", "number"]);
     expect(Object.keys(res.items[0]).sort()).toEqual(
       ["category", "depositedAt", "depositorMillimes", "name", "paidAt", "payoutStatus", "photo", "priceMillimes", "ref", "soldAt", "status"],

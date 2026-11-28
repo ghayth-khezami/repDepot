@@ -474,6 +474,8 @@ export default function SuiviLive({ token, initial, hero }: { token: string; ini
   const [welcomeDone, setWelcomeDone] = useState(false);
   const { news, close, fresh } = useNews(token, data.items, welcomeDone);
   const { deposant, contract, items, totals } = data;
+  /** « Madame Leila » / « Monsieur Karim » — respectful, from the illustration chosen in the shop. */
+  const who = deposant.civility ? `${deposant.civility} ${deposant.firstName}` : deposant.firstName;
   const soldPct = totals.potentialMillimes > 0 ? Math.min(100, Math.round((totals.soldMillimes / totals.potentialMillimes) * 100)) : 0;
   const scrolled = useRef(false);
   useEffect(() => {
@@ -484,8 +486,8 @@ export default function SuiviLive({ token, initial, hero }: { token: string; ini
 
   return (
     <>
-      <SuiviWelcome firstName={deposant.firstName} token={token} onDone={() => setWelcomeDone(true)} />
-      {news ? <Celebration firstName={deposant.firstName} sold={news.sold} paid={news.paid} onClose={close} /> : null}
+      <SuiviWelcome firstName={who} token={token} onDone={() => setWelcomeDone(true)} />
+      {news ? <Celebration firstName={who} sold={news.sold} paid={news.paid} onClose={close} /> : null}
 
       <header className="relative overflow-hidden bg-gradient-to-br from-bd-lilac via-[#F3ECFD] to-bd-blush px-5 pb-20 pt-[max(1.25rem,env(safe-area-inset-top))] sm:rounded-b-[40px]">
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -495,7 +497,7 @@ export default function SuiviLive({ token, initial, hero }: { token: string; ini
         <div className="relative flex items-center gap-3">
           {hero}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-black leading-tight text-bd-ink">Bonjour {deposant.firstName} 👋</h1>
+            <h1 className="truncate text-2xl font-black leading-tight text-bd-ink">Bonjour {who} 👋</h1>
             <p className="truncate text-xs font-bold text-bd-muted">
               {contract.number ? <>Contrat {contract.number} · </> : null}
               <CalendarDays aria-hidden className="mb-0.5 inline h-3.5 w-3.5" /> jusqu&apos;au {frDate(contract.expiresAt)}

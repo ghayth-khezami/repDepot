@@ -53,6 +53,8 @@ describe("déposant notifications", () => {
     const vars = { prenom: "Karim", produit: "Poussette", ref: "D-2-04", prix: "150.000" };
     const sold = renderDeposantMessage("VENDU", vars, "55 000 111").body;
     expect(sold).toContain("Bonjour Karim");
+    const formal = renderDeposantMessage("VENDU", { ...vars, salutation: "Monsieur Ben Salah" }, "55 000 111").body;
+    expect(formal).toContain("Bonjour Monsieur Ben Salah 👋");
     expect(sold).toContain("« Poussette » (réf. D-2-04)");
     expect(sold).toContain("Votre part : 150.000 TND");
     expect(sold).toContain("« Demande de paiement » pour choisir le jour");

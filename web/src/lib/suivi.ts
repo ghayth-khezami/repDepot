@@ -28,7 +28,7 @@ export interface SuiviHour {
 }
 
 export interface SuiviData {
-  deposant: { firstName: string; lastInitial: string };
+  deposant: { firstName: string; lastInitial: string; civility?: "Madame" | "Monsieur" | null };
   contract: { number: string | null; depositDate: string; durationMonths: number; expiresAt: string };
   items: SuiviItem[];
   totals: {

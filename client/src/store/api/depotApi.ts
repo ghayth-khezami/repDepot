@@ -104,6 +104,9 @@ export interface DeposantOverview {
   phone: string;
   email: string | null;
   address: string | null;
+  /** Exact position chosen on the map (null = only the typed address). */
+  lat?: number | null;
+  lng?: number | null;
   rib: string | null;
   createdAt: string;
   contracts: Array<{ id: string; contractNumber: string | null; createdAt: string; durationMonths: number | null; signedAt: string | null; status: string; hasTracking: boolean }>;

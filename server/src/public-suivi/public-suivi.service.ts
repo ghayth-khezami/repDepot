@@ -75,7 +75,7 @@ export class PublicSuiviService {
         contractNumber: true,
         createdAt: true,
         durationMonths: true,
-        coClient: { select: { firstName: true, lastName: true } },
+        coClient: { select: { firstName: true, lastName: true, gender: true } },
         products: {
           orderBy: { ref: "asc" },
           select: {
@@ -126,6 +126,8 @@ export class PublicSuiviService {
       deposant: {
         firstName: contract.coClient.firstName,
         lastInitial: contract.coClient.lastName.trim().charAt(0).toUpperCase(),
+        // « Bonjour Madame Leila » on the déposant's page (from the Femme / Homme illustration).
+        civility: contract.coClient.gender === "F" ? "Madame" : contract.coClient.gender === "M" ? "Monsieur" : null,
       },
       contract: {
         number: contract.contractNumber,

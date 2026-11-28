@@ -13,7 +13,6 @@ const CoClientsPage = lazy(() => import('./pages/CoClientsPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const ProductsPage = lazy(() => import('./pages/ProductsPage'));
 const CommandsPage = lazy(() => import('./pages/CommandsPage'));
-const DepositRequestsPage = lazy(() => import('./pages/DepositRequestsPage'));
 const HorairesPage = lazy(() => import('./pages/HorairesPage'));
 const ClientFeedbacksPage = lazy(() => import('./pages/ClientFeedbacksPage'));
 const NewsletterPage = lazy(() => import('./pages/NewsletterPage'));
@@ -49,7 +48,8 @@ function App() {
                 <Route path="/scan" element={<QrScannerPage />} />
                 <Route path="/coups-de-coeur" element={<FeaturedProductsPage />} />
                 <Route path="/commands" element={<CommandsPage />} />
-                <Route path="/deposit-requests" element={<DepositRequestsPage />} />
+                {/* Old « Demandes de dépôt » page (removed): old links / notifications land on the déposants. */}
+                <Route path="/deposit-requests" element={<Navigate to="/depots/nouveau" replace />} />
                 <Route path="/depots/nouveau" element={<NouveauDepotPage />} />
                 <Route path="/depots/:id" element={<DepotContractPage />} />
                 <Route path="/depots/:id/articles" element={<DepotContractPage mode="add" />} />

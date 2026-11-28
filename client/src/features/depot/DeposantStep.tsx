@@ -8,7 +8,6 @@ import {
   SkipForward,
   Landmark,
   Mail,
-  MapPin,
   UserCheck,
   UserPlus,
   Users,
@@ -18,7 +17,7 @@ import { Button, Card, InfoNote, PhoneField, SegmentedControl, Skeleton, TextFie
 import { validateDeposant, type DepotDraft, type DeposantErrors, type DraftDispatch } from './draft';
 import DeposantsList from './DeposantsList';
 
-const AddressMapSelector = lazy(() => import('../../components/AddressMapSelector'));
+const LocationPicker = lazy(() => import('../../components/LocationPicker'));
 
 export default function DeposantStep({
   draft,
@@ -37,7 +36,6 @@ export default function DeposantStep({
   const d = draft.deposant;
   const [errors, setErrors] = useState<DeposantErrors>({});
   const [submitted, setSubmitted] = useState(false);
-  const [showMap, setShowMap] = useState(false);
   const [checkPhone, phoneCheck] = useLazyCheckDeposantPhoneQuery();
 
   useEffect(() => {
@@ -133,39 +131,16 @@ export default function DeposantStep({
             fieldClassName="sm:max-w-sm"
           />
 
-          <div>
-            <TextField
-              label="Adresse"
+          <Suspense fallback={<Skeleton className="h-80" />}>
+            <LocationPicker
               required
+              value={{ address: d.address, lat: d.lat, lng: d.lng }}
+              onChange={(v) => dispatch({ type: 'deposant', patch: { address: v.address, lat: v.lat ?? undefined, lng: v.lng ?? undefined } })}
+              gender={d.gender}
+              name={d.firstName}
               error={errors.address}
-              icon={MapPin}
-              autoComplete="street-address"
-              value={d.address}
-              onChange={(e) => dispatch({ type: 'deposant', patch: { address: e.target.value, lat: undefined, lng: undefined } })}
             />
-            <button
-              type="button"
-              onClick={() => setShowMap((v) => !v)}
-              className="bd-focus mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2 text-sm font-extrabold text-bd-violet-strong hover:underline"
-              aria-expanded={showMap}
-            >
-              <MapPin size={16} aria-hidden /> {showMap ? 'Masquer la carte' : 'Choisir sur la carte'}
-            </button>
-            {showMap ? (
-              <div className="mt-3 overflow-hidden rounded-2xl border border-bd-line/10 bg-bd-surface p-3">
-                <Suspense fallback={<Skeleton className="h-72" />}>
-                  <AddressMapSelector
-                    value={d.address}
-                    onChange={(address, lat, lng) => dispatch({ type: 'deposant', patch: { address, lat, lng } })}
-                    onPositionConfirm={(lat, lng) => {
-                      dispatch({ type: 'deposant', patch: { lat, lng } });
-                      setShowMap(false);
-                    }}
-                  />
-                </Suspense>
-              </div>
-            ) : null}
-          </div>
+          </Suspense>
 
           {duplicate ? (
             <InfoNote icon={AlertTriangle} tone="amber">

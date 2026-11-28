@@ -223,8 +223,8 @@ export default function DepotContractPage({ mode = 'view' }: { mode?: 'view' | '
     <div className="bd-ui w-full space-y-5">
       <header className={cn('flex flex-wrap items-center justify-between gap-3', mode === 'add' && '-mt-[66px] pl-[54px] pr-[104px] md:mt-0 md:px-0')}>
         <div className="min-w-0">
-          <Link to={mode === 'add' ? `/depots/${id}` : '/deposit-requests'} className={buttonClass('ghost', 'sm', '-ml-3 mb-1')}>
-            <ArrowLeft size={16} aria-hidden /> {mode === 'add' ? 'Retour au contrat' : 'Demandes de dépôt'}
+          <Link to={mode === 'add' ? `/depots/${id}` : '/depots/nouveau'} className={buttonClass('ghost', 'sm', '-ml-3 mb-1')}>
+            <ArrowLeft size={16} aria-hidden /> {mode === 'add' ? 'Retour au contrat' : 'Déposants'}
           </Link>
           <h1 className="truncate text-2xl font-black text-bd-ink sm:text-3xl">{data ? `Contrat ${data.contractNumber}` : 'Contrat'}</h1>
           {data ? (

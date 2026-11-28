@@ -124,7 +124,8 @@ ${input.articles.length} article(s) : ${input.articles.join(", ")}`);
       type: NotificationType.DEPOSIT_REQUEST_CREATED,
       title,
       body,
-      linkPath: "/deposit-requests",
+      // The « Demandes de dépôt » page was removed: the notification opens the déposants.
+      linkPath: "/depots/nouveau",
       entityId: request.id,
     });
   }

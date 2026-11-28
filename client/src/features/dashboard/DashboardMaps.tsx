@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -103,6 +104,25 @@ function useGeocode(addresses: string[]) {
 
 /* ───────────── Generic map card (fit, full screen, loading overlay) ───────────── */
 
+/** A popup action (suivi, order) leaves full screen first, so what it opens is visible. */
+const EXIT_FULL_EVENT = 'bd-map-exit-full';
+const leaveFullScreen = () => window.dispatchEvent(new Event(EXIT_FULL_EVENT));
+
+function PopupAction({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        leaveFullScreen();
+        onClick();
+      }}
+      className="mt-2 inline-flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-xl bg-violet-600 px-3 text-xs font-extrabold text-white active:scale-95"
+    >
+      {children}
+    </button>
+  );
+}
+
 interface Point {
   id: string;
   pos: [number, number];
@@ -161,6 +181,11 @@ function MapCard({
   empty: ReactNode;
 }) {
   const [full, setFull] = useState(false);
+  useEffect(() => {
+    const exit = () => setFull(false);
+    window.addEventListener(EXIT_FULL_EVENT, exit);
+    return () => window.removeEventListener(EXIT_FULL_EVENT, exit);
+  }, []);
   useEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false);
@@ -229,6 +254,7 @@ const Dot = ({ cls, children }: { cls: string; children: ReactNode }) => (
 /* ───────────── The two dashboard maps ───────────── */
 
 export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParams; onSuivi: (deposantId: string) => void }) {
+  const navigate = useNavigate();
   const [loadCommands] = useLazyGetCommandLocationsQuery();
   const [loadDepots] = useLazyGetDepotLocationsQuery();
   const commands = useAllPages<CommandLocation>((a) => loadCommands(a, true).unwrap(), args);
@@ -250,6 +276,7 @@ export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParam
             <p className="text-xs">{new Date(c.date).toLocaleDateString('fr-FR')} · {c.pending ? 'À traiter' : c.surPlace ? 'Vendu sur place' : 'Livrée'}</p>
             <p className="text-xs font-bold">{tnd(c.revenue)}</p>
             <p className="text-xs">{c.address}</p>
+            <PopupAction onClick={() => navigate(`/commands?id=${encodeURIComponent(c.id)}`)}>Voir la commande</PopupAction>
           </>
         ),
       },
@@ -271,9 +298,7 @@ export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParam
             <p className="text-xs font-bold">{d.items} article(s) · {tnd(d.value)}</p>
             {d.ending ? <p className="text-xs font-bold text-red-600">Contrat bientôt terminé{d.expiresAt ? ` (${new Date(d.expiresAt).toLocaleDateString('fr-FR')})` : ''}</p> : null}
             {d.unpaid ? <p className="text-xs font-bold text-amber-600">Articles vendus non payés</p> : null}
-            <button type="button" onClick={() => onSuivi(d.deposantId)} className="mt-1 text-xs font-bold text-violet-700 underline">
-              Voir le suivi
-            </button>
+            <PopupAction onClick={() => onSuivi(d.deposantId)}>Voir le suivi</PopupAction>
           </>
         ),
       },

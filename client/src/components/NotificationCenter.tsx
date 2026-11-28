@@ -194,7 +194,8 @@ export default function NotificationCenter({ className }: { className?: string }
     if (!n.read) void markRead(n.id);
     setOpen(false);
     setPopups((p) => p.filter((x) => x.id !== n.id));
-    if (n.linkPath) navigate(n.linkPath);
+    // Old « demande de dépôt » notifications: that page no longer exists.
+    if (n.linkPath && !n.linkPath.startsWith('/deposit-requests')) navigate(n.linkPath);
   };
 
   const list = data?.data ?? [];
