@@ -11,6 +11,7 @@ import { join } from "path";
 import * as fs from "fs";
 import * as express from "express";
 import helmet from "helmet";
+import { runWithAutoPrint } from "./common/pdf";
 import { getCorsOrigins, getJwtSecret, isCorsOriginAllowed } from "./config/security.config";
 
 async function bootstrap() {
@@ -23,6 +24,12 @@ async function bootstrap() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 
   app.use(express.json({ limit: "10mb" }));
+  // Any PDF asked with ?print=1 opens the print dialog when opened (« Imprimer » button).
+  app.use((req: express.Request, _res: express.Response, next: express.NextFunction) => {
+    if (req.query?.print !== "1") return next();
+    delete (req.query as Record<string, unknown>).print; // not a filter: keep the DTO validation happy
+    runWithAutoPrint(next);
+  });
   app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
   app.useGlobalPipes(

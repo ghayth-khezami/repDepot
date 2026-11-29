@@ -1,6 +1,7 @@
 import * as jsPDF from "jspdf";
 import { ARABIC, ARABIC_FONT, splitByScript, useArabicFont } from "./contract-pdf";
 import { formatTnd } from "../common/utils/money";
+import { createPdf } from "../common/pdf";
 
 export type ReportStage = "EN_VENTE" | "VENDU" | "PAYE" | "RETIRE";
 
@@ -70,7 +71,7 @@ const money = (m: number) => formatTnd(m);
 const amount = (m: number) => formatTnd(m).replace(" TND", "");
 
 class Report {
-  doc = new jsPDF.jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+  doc = createPdf({ unit: "mm", format: "a4", orientation: "landscape" });
   y = M;
   constructor(private data: DeposantReportData) {}
 

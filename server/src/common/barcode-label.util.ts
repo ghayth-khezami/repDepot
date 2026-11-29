@@ -1,5 +1,6 @@
 import * as jsPDF from "jspdf";
 import * as QRCode from "qrcode";
+import { createPdf } from "./pdf";
 
 /** EAN-13 left-hand odd parity encodings (L). */
 const L: Record<string, string> = {
@@ -170,7 +171,7 @@ function drawSingleLabel(
 }
 
 export function buildProductLabelsPdf(products: LabelProduct[]): Buffer {
-  const doc = new jsPDF.jsPDF({ unit: "mm", format: "a4" });
+  const doc = createPdf({ unit: "mm", format: "a4" });
 
   if (products.length === 0) {
     doc.setFontSize(14);
@@ -194,7 +195,7 @@ export function buildProductLabelsPdf(products: LabelProduct[]): Buffer {
 }
 
 export function buildSingleProductLabelPdf(product: LabelProduct): Buffer {
-  const doc = new jsPDF.jsPDF({ unit: "mm", format: "a4" });
+  const doc = createPdf({ unit: "mm", format: "a4" });
   drawSingleLabel(doc, product, (210 - LABEL_W) / 2, 40);
   return Buffer.from(doc.output("arraybuffer"));
 }
@@ -202,7 +203,7 @@ export function buildSingleProductLabelPdf(product: LabelProduct): Buffer {
 export async function buildProductQrPdf(
   products: Array<{ id: string; productName: string; PrixVente: number; ref?: string | null }>,
 ): Promise<Buffer> {
-  const doc = new jsPDF.jsPDF({ unit: "mm", format: "a4" });
+  const doc = createPdf({ unit: "mm", format: "a4" });
   const cellWidth = 60;
   const cellHeight = 72;
   const columns = 3;
@@ -301,7 +302,7 @@ export const QR_CARD_GRID = { columns: 3, rows: 4, margin: 10 } as const;
  * Card size never depends on content.
  */
 export async function buildQrCardsPdf(products: QrCardProduct[]): Promise<Buffer> {
-  const doc: any = new jsPDF.jsPDF({ unit: "mm", format: "a4" });
+  const doc: any = createPdf({ unit: "mm", format: "a4" });
   const { columns, rows, margin } = QR_CARD_GRID;
   const pageW = 210;
   const pageH = 297;

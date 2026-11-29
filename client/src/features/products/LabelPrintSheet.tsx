@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, ChevronDown, FileText, Printer, Ruler } from 'lucide-react';
+import { Check, ChevronDown, Download, FileText, Printer, Ruler } from 'lucide-react';
 import { BottomSheet } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
+import { printPdf } from '../../lib/printPdf';
 import { cn } from '../../lib/cn';
 import { LABEL_LIMITS, LABEL_PRESETS, getLabelFormat, labelFormatName, parseSize, saveLabelFormat, withLabelFormat, type LabelFormat } from '../../lib/labelFormat';
 
@@ -103,7 +104,7 @@ export default function LabelPrintSheet({
   const isPreset = format === 'a4' || LABEL_PRESETS.some((p) => p.value === format);
   const [custom, setCustom] = useState(() => parseSize(isPreset ? '50x30' : format) ?? { w: 50, h: 30 });
   const [showCustom, setShowCustom] = useState(!isPreset);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'print' | 'download' | null>(null);
   const s = sample ?? DEFAULT_SAMPLE;
 
   const pick = (f: LabelFormat) => {
@@ -117,8 +118,21 @@ export default function LabelPrintSheet({
     pick(`${cw}x${ch}`);
   };
 
+  /** Straight to the printer: the print dialog opens (choose the TSC, or any printer). */
+  const print = async () => {
+    setBusy('print');
+    try {
+      await printPdf(withLabelFormat(path, format));
+      if (format !== 'a4') showToast('Choisissez la TSC TE200 · taille réelle (100 %)', 'info', 6000);
+    } catch (e) {
+      showToast((e as Error).message || 'Impression impossible', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const download = async () => {
-    setBusy(true);
+    setBusy('download');
     try {
       const name = format === 'a4' ? `${filename}.pdf` : `${filename}-${format}.pdf`;
       await downloadAuthed(withLabelFormat(path, format), name);
@@ -127,7 +141,7 @@ export default function LabelPrintSheet({
     } catch (e) {
       showToast((e as Error).message || 'Téléchargement impossible', 'error');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -254,15 +268,27 @@ export default function LabelPrintSheet({
             </details>
           ) : null}
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void download()}
-            className="bd-focus inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl bg-grad-violet-strong px-4 text-[15px] font-extrabold text-white shadow-glow-violet transition active:scale-[0.98] disabled:opacity-60"
-          >
-            {busy ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden /> : <Printer size={19} aria-hidden />}
-            {busy ? 'Préparation…' : 'Télécharger le PDF à imprimer'}
-          </button>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void print()}
+              className="bd-focus inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-grad-violet-strong px-4 text-[15px] font-extrabold text-white shadow-glow-violet transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === 'print' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden /> : <Printer size={19} aria-hidden />}
+              {busy === 'print' ? 'Préparation…' : 'Imprimer'}
+            </button>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void download()}
+              aria-label="Télécharger le PDF"
+              title="Télécharger le PDF"
+              className="bd-focus flex h-[54px] w-[54px] items-center justify-center rounded-2xl border border-bd-line/15 bg-bd-surface text-bd-ink disabled:opacity-60"
+            >
+              {busy === 'download' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-bd-violet/30 border-t-bd-violet" aria-hidden /> : <Download size={19} aria-hidden />}
+            </button>
+          </div>
         </div>
       </div>
     </BottomSheet>

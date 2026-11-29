@@ -2,6 +2,7 @@ import * as jsPDF from "jspdf";
 import * as QRCode from "qrcode";
 import { ARABIC, ARABIC_FONT, useArabicFont } from "../depot/contract-pdf";
 import { buildQrCardsPdf, clampLines, drawQrVector, fitLine, formatTnd, QrCardProduct } from "./barcode-label.util";
+import { createPdf } from "./pdf";
 
 /**
  * Labels for a thermal label printer (TSC TE200 & co, 203 dpi, roll of adhesive labels):
@@ -116,7 +117,7 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
 
 /** One label per page, page = label size. */
 export function buildLabelRollPdf(products: QrCardProduct[], w: number, h: number): Buffer {
-  const doc: any = new jsPDF.jsPDF({ unit: "mm", format: [w, h], orientation: w >= h ? "landscape" : "portrait" });
+  const doc: any = createPdf({ unit: "mm", format: [w, h], orientation: w >= h ? "landscape" : "portrait" });
   doc.setProperties({ title: `Étiquettes ${w}×${h} mm — Bébé-Dépôt` });
   if (!products.length) {
     doc.setFontSize(8);

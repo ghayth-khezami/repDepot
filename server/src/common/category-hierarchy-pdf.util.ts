@@ -1,4 +1,5 @@
 import * as jsPDF from "jspdf";
+import { createPdf } from "./pdf";
 
 type Ss3 = { title: string; description?: string | null };
 type Ss2 = { title: string; description?: string | null; subSubCategories3: Ss3[] };
@@ -150,7 +151,7 @@ function walkSubCategories(
 }
 
 export function buildCategoryHierarchyPdf(categories: CategoryTree[]): Buffer {
-  const doc = new jsPDF.jsPDF();
+  const doc = createPdf();
 
   doc.setFillColor(248, 250, 252);
   doc.rect(0, 0, 210, 20, "F");

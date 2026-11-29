@@ -1,6 +1,7 @@
 import * as jsPDF from "jspdf";
 import { formatTnd } from "../common/utils/money";
 import { ALERT_LABEL, type Alert, type ProductReportRow } from "./product-report";
+import { createPdf } from "../common/pdf";
 
 type RGB = [number, number, number];
 const INK: RGB = [30, 27, 75];
@@ -24,7 +25,7 @@ const amount = (m: number | null) => (m == null ? "—" : formatTnd(m).replace("
 
 /** "Liste des produits" PDF: summary tiles, colour legend, table with meaningful row colours. */
 export function buildProductsReportPdf(rows: ProductReportRow[], opts: { shopName: string; title?: string }): Buffer {
-  const doc = new jsPDF.jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+  const doc = createPdf({ unit: "mm", format: "a4", orientation: "landscape" });
   const font = (size: number, bold = false, color: RGB = INK) => {
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(size);

@@ -76,33 +76,8 @@ function loadLogo(): string | null {
   return null;
 }
 
-export const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
-export const ARABIC_FONT = "Amiri";
-let arabicFontB64: string | null | undefined;
-
-/** Helvetica has no Arabic glyphs (that is what produced the "þ\"þè…" garbage): embed Amiri when needed. */
-export function useArabicFont(doc: jsPDF.jsPDF): boolean {
-  if (arabicFontB64 === undefined) {
-    arabicFontB64 = null;
-    for (const p of [
-      join(process.cwd(), "assets", "fonts", "Amiri-Regular.ttf"),
-      join(__dirname, "..", "..", "assets", "fonts", "Amiri-Regular.ttf"),
-      join(__dirname, "..", "..", "..", "assets", "fonts", "Amiri-Regular.ttf"),
-    ]) {
-      if (fs.existsSync(p)) {
-        arabicFontB64 = fs.readFileSync(p).toString("base64");
-        break;
-      }
-    }
-    if (!arabicFontB64) console.warn("[contract-pdf] assets/fonts/Amiri-Regular.ttf introuvable : le texte arabe sera omis du PDF.");
-  }
-  if (!arabicFontB64) return false;
-  if (!doc.getFontList()[ARABIC_FONT]) {
-    doc.addFileToVFS("Amiri-Regular.ttf", arabicFontB64);
-    doc.addFont("Amiri-Regular.ttf", ARABIC_FONT, "normal");
-  }
-  return true;
-}
+export { ARABIC, ARABIC_FONT, useArabicFont } from "../common/pdf";
+import { ARABIC, ARABIC_FONT, useArabicFont, createPdf } from "../common/pdf";
 
 /**
  * Splits "X 20, Ariana Al Ulya, أريانة العليا, Ariana" into a Latin line and an Arabic line.
@@ -195,7 +170,7 @@ function drawRow(doc: jsPDF.jsPDF, y: number, cells: string[], bold = false) {
 }
 
 export async function buildContractPdf(data: ContractPdfData): Promise<Buffer> {
-  const doc = new jsPDF.jsPDF({ unit: "mm", format: "a4" });
+  const doc = createPdf({ unit: "mm", format: "a4" });
   const logo = loadLogo();
   drawWatermark(doc, logo);
   let y = drawHeader(doc, data);

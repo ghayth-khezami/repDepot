@@ -35,6 +35,7 @@ import * as Papa from "papaparse";
 import * as jsPDF from "jspdf";
 import { join } from "path";
 import * as fs from "fs";
+import { createPdf } from "../common/pdf";
 
 @ApiTags("commands")
 @ApiBearerAuth()
@@ -127,7 +128,7 @@ export class CommandController {
   async exportPdf(@Res() res: Response) {
     const commands = await this.commandService.getAllForExport();
 
-    const doc = new jsPDF.jsPDF();
+    const doc = createPdf();
 
     // Brand colors (lavender, peach, yellow)
     const lavenderColor: [number, number, number] = [128, 90, 213]; // #805ad5

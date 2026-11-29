@@ -31,6 +31,7 @@ import * as Papa from "papaparse";
 import * as jsPDF from "jspdf";
 import { join } from "path";
 import * as fs from "fs";
+import { createPdf } from "../common/pdf";
 
 @ApiTags("co-clients")
 @ApiBearerAuth()
@@ -104,7 +105,7 @@ export class CoClientController {
       limit: 10000,
       page: 1,
     });
-    const doc = new jsPDF.jsPDF();
+    const doc = createPdf();
 
     // Brand colors (lavender, peach, yellow)
     const lavenderColor: [number, number, number] = [128, 90, 213]; // #805ad5

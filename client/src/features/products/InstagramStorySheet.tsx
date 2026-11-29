@@ -26,6 +26,7 @@ export default function InstagramStorySheet({
   onClose,
 }: {
   product: Pick<Product, 'id' | 'productName' | 'PrixVente' | 'ref' | 'isDepot' | 'isPublished' | 'status'> & {
+    description?: string | null;
     photos?: Array<{ photoDoc: string }>;
     category?: { categoryName: string } | null;
   };
@@ -51,6 +52,7 @@ export default function InstagramStorySheet({
     renderStory(
       {
         name: p.productName,
+        description: p.description ?? null,
         priceMillimes: toMillimes(p.PrixVente),
         ref: p.ref,
         category: p.category?.categoryName ?? null,
@@ -67,7 +69,7 @@ export default function InstagramStorySheet({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, theme, p.id, p.PrixVente, p.productName]);
+  }, [open, theme, p.id, p.productName, p.description]);
 
   const copyLink = async () => {
     try {
@@ -167,7 +169,7 @@ export default function InstagramStorySheet({
           <ol className="space-y-1 rounded-2xl bg-bd-lilac/40 p-3 text-[13px] font-semibold text-bd-ink">
             <li>1. Touchez « Partager en story » → choisissez <strong>Instagram → Story</strong>.</li>
             <li>2. Ajoutez l'autocollant <strong>« Lien »</strong> et collez le lien (déjà copié).</li>
-            <li>3. Placez-le en bas, sur « Disponible en ligne », puis publiez 💖</li>
+            <li>3. Placez-le en bas, sur « Disponible chez bebedepot.tn », puis publiez 💖</li>
           </ol>
 
           <div className="grid grid-cols-[1fr_auto] gap-2">

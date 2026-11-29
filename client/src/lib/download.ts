@@ -70,29 +70,5 @@ export async function downloadAuthed(path: string, filename: string) {
   await saveBlob(await fetchAuthedBlob(path), filename);
 }
 
-/** Opens a protected PDF in a hidden iframe and triggers the print dialog. */
-export async function printAuthedPdf(path: string) {
-  const blob = await fetchAuthedBlob(path);
-  const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-  const frame = document.createElement('iframe');
-  frame.style.position = 'fixed';
-  frame.style.right = '0';
-  frame.style.bottom = '0';
-  frame.style.width = '0';
-  frame.style.height = '0';
-  frame.style.border = '0';
-  frame.src = url;
-  frame.onload = () => {
-    try {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-    } catch {
-      window.open(url, '_blank', 'noopener');
-    }
-  };
-  document.body.appendChild(frame);
-  setTimeout(() => {
-    frame.remove();
-    URL.revokeObjectURL(url);
-  }, 120_000);
-}
+/** « Imprimer » : see printPdf.ts (new tab + print dialog on computers, the phone's print screen on phones). */
+export { printPdf as printAuthedPdf } from './printPdf';

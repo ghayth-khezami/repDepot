@@ -1,4 +1,3 @@
-import QRCode from 'qrcode';
 
 /** Instagram story format. */
 export const STORY_W = 1080;
@@ -14,7 +13,9 @@ export const STORY_THEMES: Record<StoryTheme, { label: string; bg: [string, stri
 
 export interface StoryProduct {
   name: string;
-  priceMillimes: number;
+  description?: string | null;
+  /** Not printed on the story any more (kept for callers). */
+  priceMillimes?: number;
   ref?: string | null;
   category?: string | null;
   photoUrl?: string | null;
@@ -22,7 +23,6 @@ export interface StoryProduct {
   isDepot?: boolean;
 }
 
-const tnd = (m: number) => `${Math.floor(m / 1000)}.${String(Math.round(m % 1000)).padStart(3, '0')} TND`;
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -84,7 +84,36 @@ function drawCover(ctx: CanvasRenderingContext2D, img: ImageBitmap | HTMLImageEl
   ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
 }
 
-/** Renders the story (1080×1920 PNG). */
+/** Shop logo (light version with « BÉBÉ-DÉPÔT by Mme Khezami »), from the app's public files. */
+async function loadLogo(): Promise<ImageBitmap | HTMLImageElement | null> {
+  try {
+    const res = await fetch('/app-icon-512.png');
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if ('createImageBitmap' in window) return await createImageBitmap(blob);
+    const img = new Image();
+    img.src = URL.createObjectURL(blob);
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+}
+
+/**
+ * Renders the story (1080×1920 PNG): logo, product photo, name, description and
+ * « Disponible chez bebedepot.tn » — the link itself is added in Instagram (« Lien » sticker).
+ */
 export async function renderStory(p: StoryProduct, theme: StoryTheme): Promise<Blob> {
   const t = STORY_THEMES[theme];
   try {
@@ -98,52 +127,69 @@ export async function renderStory(p: StoryProduct, theme: StoryTheme): Promise<B
   canvas.height = STORY_H;
   const ctx = canvas.getContext('2d')!;
   const font = (weight: number, size: number) => `${weight} ${size}px Nunito, "Segoe UI", system-ui, sans-serif`;
+  const [photo, logo] = await Promise.all([loadPhoto(p.photoUrl), loadLogo()]);
 
-  // Background
+  // Background: theme gradient + soft light spots + sparkles
   const g = ctx.createLinearGradient(0, 0, STORY_W, STORY_H);
   g.addColorStop(0, t.bg[0]);
   g.addColorStop(0.55, t.bg[1]);
   g.addColorStop(1, t.bg[2]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, STORY_W, STORY_H);
-  // soft blobs
-  ctx.globalAlpha = 0.18;
   ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.arc(980, 180, 260, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(80, 1650, 300, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = 0.16;
+  for (const [x, y, r] of [[960, 260, 300], [90, 1500, 340], [880, 1820, 220]] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 0.55;
+  for (const [x, y, r] of [[150, 170, 22], [930, 520, 16], [110, 1180, 14], [985, 1260, 24], [210, 1840, 18]] as const) sparkle(ctx, x, y, r);
   ctx.globalAlpha = 1;
 
-  // Brand
-  ctx.textAlign = 'center';
-  ctx.fillStyle = t.ink;
-  ctx.font = font(900, 64);
-  ctx.fillText('BÉBÉ-DÉPÔT', STORY_W / 2, 150);
-  ctx.fillStyle = t.sub;
-  ctx.font = font(700, 34);
-  ctx.fillText('by Mme Khezami', STORY_W / 2, 200);
-
-  // Photo card
-  const px = 110;
-  const py = 260;
-  const pw = STORY_W - 2 * px;
-  const ph = pw;
+  // Logo badge (top centre)
+  const lg = 250;
+  const lx = (STORY_W - lg) / 2;
+  const ly = 70;
   ctx.save();
-  ctx.shadowColor = 'rgba(30, 27, 75, 0.28)';
-  ctx.shadowBlur = 60;
-  ctx.shadowOffsetY = 24;
-  roundRect(ctx, px, py, pw, ph, 56);
+  ctx.shadowColor = 'rgba(76, 29, 149, 0.28)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 14;
+  roundRect(ctx, lx - 10, ly - 10, lg + 20, lg + 20, 66);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.restore();
   ctx.save();
-  roundRect(ctx, px + 18, py + 18, pw - 36, ph - 36, 42);
+  roundRect(ctx, lx, ly, lg, lg, 58);
   ctx.clip();
-  const photo = await loadPhoto(p.photoUrl);
-  if (photo) drawCover(ctx, photo, px + 18, py + 18, pw - 36, ph - 36);
+  if (logo) ctx.drawImage(logo, lx, ly, lg, lg);
+  else {
+    ctx.fillStyle = '#F3E8FF';
+    ctx.fillRect(lx, ly, lg, lg);
+    ctx.fillStyle = '#6D28D9';
+    ctx.font = font(900, 46);
+    ctx.textAlign = 'center';
+    ctx.fillText('BÉBÉ-DÉPÔT', STORY_W / 2, ly + lg / 2 + 16);
+  }
+  ctx.restore();
+
+  // Photo card
+  const px = 120;
+  const py = ly + lg + 70;
+  const pw = STORY_W - 2 * px;
+  const ph = pw;
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 27, 75, 0.3)';
+  ctx.shadowBlur = 70;
+  ctx.shadowOffsetY = 28;
+  roundRect(ctx, px, py, pw, ph, 60);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundRect(ctx, px + 16, py + 16, pw - 32, ph - 32, 46);
+  ctx.clip();
+  if (photo) drawCover(ctx, photo, px + 16, py + 16, pw - 32, ph - 32);
   else {
     const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
     pg.addColorStop(0, '#F5F0FF');
@@ -156,73 +202,57 @@ export async function renderStory(p: StoryProduct, theme: StoryTheme): Promise<B
   }
   ctx.restore();
 
-  // Badge on the photo
-  const badge = p.isDepot ? 'SECONDE MAIN ♻' : 'NOUVEAUTÉ ✨';
-  ctx.font = font(900, 32);
-  const bw = ctx.measureText(badge).width + 56;
-  roundRect(ctx, px + 44, py + 44, bw, 66, 33);
-  ctx.fillStyle = t.accent;
-  ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.textAlign = 'left';
-  ctx.fillText(badge, px + 72, py + 89);
-
-  // Name
-  let y = py + ph + 110;
+  // Name + description, centred between the photo and the « Disponible » pill
+  const ctaH = 118;
+  const ctaY = STORY_H - 110 - ctaH;
   ctx.textAlign = 'center';
+  ctx.font = font(900, 70);
+  const nameLines = wrap(ctx, p.name, STORY_W - 180, 2);
+  ctx.font = font(700, 38);
+  const descLines = p.description?.trim() ? wrap(ctx, p.description.trim(), STORY_W - 220, 3) : [];
+  const blockH = nameLines.length * 82 + (descLines.length ? 24 + descLines.length * 52 : 0);
+  const top = py + ph;
+  let y = top + Math.max(40, (ctaY - top - blockH) / 2) + 62;
   ctx.fillStyle = t.ink;
-  ctx.font = font(900, 76);
-  for (const line of wrap(ctx, p.name, STORY_W - 160, 2)) {
+  ctx.font = font(900, 70);
+  for (const line of nameLines) {
     ctx.fillText(line, STORY_W / 2, y);
-    y += 88;
+    y += 82;
   }
-  if (p.category) {
+  if (descLines.length) {
+    y += 12;
     ctx.fillStyle = t.sub;
     ctx.font = font(700, 38);
-    ctx.fillText(p.category, STORY_W / 2, y - 18);
-    y += 40;
+    for (const line of descLines) {
+      ctx.fillText(line, STORY_W / 2, y);
+      y += 52;
+    }
   }
 
-  // Price pill
-  const price = tnd(p.priceMillimes);
-  ctx.font = font(900, 84);
-  const prw = ctx.measureText(price).width + 120;
-  const pry = y + 10;
+  // « Disponible chez bebedepot.tn » pill (put Instagram's « Lien » sticker on it)
+  ctx.font = font(900, 46);
+  const label = 'Disponible chez bebedepot.tn';
+  const cw = ctx.measureText(label).width + 150;
+  const cx = (STORY_W - cw) / 2;
   ctx.save();
-  ctx.shadowColor = 'rgba(30, 27, 75, 0.25)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 12;
-  roundRect(ctx, (STORY_W - prw) / 2, pry, prw, 132, 66);
+  ctx.shadowColor = 'rgba(30, 27, 75, 0.3)';
+  ctx.shadowBlur = 36;
+  ctx.shadowOffsetY = 14;
+  roundRect(ctx, cx, ctaY, cw, ctaH, ctaH / 2);
   ctx.fillStyle = t.pill;
   ctx.fill();
   ctx.restore();
   ctx.fillStyle = t.pillInk;
-  ctx.fillText(price, STORY_W / 2, pry + 96);
-
-  // Bottom: QR + call to action
-  const qrSize = 230;
-  const by = STORY_H - qrSize - 150;
-  roundRect(ctx, 110, by - 30, STORY_W - 220, qrSize + 60, 44);
-  ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.fill();
-  const qr = await QRCode.toDataURL(p.url, { margin: 1, width: qrSize * 2, color: { dark: '#1E1B4B', light: '#FFFFFF' } });
-  const qrImg = new Image();
-  qrImg.src = qr;
-  await qrImg.decode();
-  ctx.drawImage(qrImg, 140, by, qrSize, qrSize);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#1E1B4B';
   ctx.font = font(900, 46);
-  ctx.fillText('Disponible en ligne', 410, by + 70);
-  ctx.font = font(700, 32);
-  ctx.fillStyle = '#6B6889';
-  ctx.fillText('Touchez le lien ou scannez', 410, by + 125);
-  ctx.fillText('pour commander 💖', 410, by + 168);
-  if (p.ref) {
-    ctx.font = font(800, 28);
-    ctx.fillStyle = '#9D174D';
-    ctx.fillText(`Réf. ${p.ref}`, 410, by + 215);
-  }
+  ctx.fillText('🛍️', cx + 44, ctaY + 75);
+  ctx.fillText(label, cx + 112, ctaY + 76);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = t.ink;
+  ctx.globalAlpha = 0.85;
+  ctx.font = font(800, 32);
+  ctx.fillText('Visitez-nous sur bebedepot.tn 💜', STORY_W / 2, ctaY + ctaH + 62);
+  ctx.globalAlpha = 1;
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Image impossible'))), 'image/png'));
 }
