@@ -149,8 +149,9 @@ export default function LabelPrintSheet({
   const print = async () => {
     setBusy('print');
     try {
-      await printPdf(withLabelFormat(path, format));
-      if (format !== 'a4') showToast('Choisissez la TSC TE200 · taille réelle (100 %)', 'info', 6000);
+      // Labels: exact label size on each printed page (never A4).
+      await printPdf(withLabelFormat(path, format), { pageMm: parseSize(format) ?? undefined });
+      if (format !== 'a4') showToast('Choisissez l’imprimante TSC TE200 · taille réelle (100 %)', 'info', 6000);
     } catch (e) {
       showToast((e as Error).message || 'Impression impossible', 'error');
     } finally {

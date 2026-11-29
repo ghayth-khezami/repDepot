@@ -1,33 +1,35 @@
 import { fetchAuthedBlob } from './download';
 
 /**
- * « Imprimer » : opens the system print dialog so the user picks a printer (Wi-Fi, USB, TSC…).
+ * « Imprimer directement » : opens the system print dialog so the user picks a printer.
  *
- *  - Computer: the PDF opens in a new tab and the print dialog appears by itself (the server adds a
- *    "print when opened" instruction for ?print=1). Vector quality, the printer's real page size.
- *  - Phone / tablet: browsers cannot print a PDF directly there (Android has no PDF viewer), so the
- *    pages are drawn as images in the page and the phone's own print screen opens
- *    (Android « Sélectionner une imprimante », iPhone AirPrint).
+ *  - Labels (a roll size like 50 × 30 mm) and every print on a phone: a dedicated print page is opened
+ *    in a new tab, containing ONLY the pages (one label per page, exact size via @page). The print
+ *    dialog opens on it, with the right paper size — the app's screen is never printed, no need to
+ *    switch to « paysage ».
+ *  - A4 documents (contract) on a computer: the PDF itself opens in a new tab and its print dialog
+ *    appears by itself (vector quality).
  *
- * Must be called straight from the click (the new tab is opened before any waiting, else the
- * browser blocks it as a pop-up).
+ * Must be called straight from the click: the tab is opened before any waiting (pop-up blockers).
  */
-export async function printPdf(path: string): Promise<void> {
-  const url = `${path}${path.includes('?') ? '&' : '?'}print=1`;
-  if (isTouchDevice()) return printOnPhone(url);
-
+export async function printPdf(path: string, opts: { pageMm?: { w: number; h: number } } = {}): Promise<void> {
   const tab = window.open('', '_blank');
-  if (tab) {
-    tab.document.title = 'Impression…';
-    tab.document.body.innerHTML =
-      '<p style="font:700 16px system-ui,sans-serif;color:#4c1d95;text-align:center;margin-top:40vh">Préparation de l’impression…</p>';
-  }
+  if (tab) writeWaiting(tab);
   try {
-    const blob = await fetchAuthedBlob(url);
-    const pdfUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
-    if (tab && !tab.closed) tab.location.href = pdfUrl;
-    else window.location.assign(pdfUrl); // pop-ups blocked: open here instead
-    setTimeout(() => URL.revokeObjectURL(pdfUrl), 10 * 60_000);
+    if (!isTouchDevice() && !opts.pageMm) {
+      // Computer + A4: the PDF with its « print when opened » instruction.
+      const blob = await fetchAuthedBlob(`${path}${path.includes('?') ? '&' : '?'}print=1`);
+      const pdfUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      if (tab && !tab.closed) tab.location.href = pdfUrl;
+      else window.location.assign(pdfUrl);
+      setTimeout(() => URL.revokeObjectURL(pdfUrl), 10 * 60_000);
+      return;
+    }
+    const pages = await renderPages(await fetchAuthedBlob(path));
+    if (!pages.length) throw new Error('Aucune page à imprimer.');
+    const size = opts.pageMm ?? { w: pages[0].wMm, h: pages[0].hMm };
+    if (tab && !tab.closed) writePrintPage(tab, pages, size);
+    else printInPage(pages, size); // pop-ups blocked
   } catch (e) {
     tab?.close();
     throw e;
@@ -39,19 +41,23 @@ function isTouchDevice() {
   return /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
-/** Phone: PDF pages → images at the PDF's real page size → window.print(). */
-async function printOnPhone(url: string) {
-  const blob = await fetchAuthedBlob(url);
+interface PageImage {
+  src: string;
+  wMm: number;
+  hMm: number;
+}
+
+/** PDF pages → PNG images (~300 dpi, capped for memory). */
+async function renderPages(blob: Blob): Promise<PageImage[]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const workerUrl = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-  const pages: Array<{ src: string; wMm: number; hMm: number }> = [];
+  const pages: PageImage[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const base = page.getViewport({ scale: 1 }); // 1 unit = 1 pt = 1/72 inch
-    const scale = Math.min(250 / 72, 4000 / Math.max(base.width, base.height)); // ~250 dpi, capped for memory
+    const scale = Math.min(300 / 72, 3600 / Math.max(base.width, base.height));
     const vp = page.getViewport({ scale });
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(vp.width);
@@ -64,36 +70,87 @@ async function printOnPhone(url: string) {
     canvas.width = canvas.height = 0;
   }
   await pdf.destroy();
-  if (!pages.length) return;
+  return pages;
+}
 
-  const { wMm, hMm } = pages[0];
+function pageCss(size: { w: number; h: number }) {
+  const w = size.w.toFixed(1);
+  const h = size.h.toFixed(1);
+  return `
+    @page { size: ${w}mm ${h}mm; margin: 0; }
+    .bd-print-page { display: block; width: ${w}mm; height: ${h}mm; object-fit: contain; page-break-after: always; break-after: page; }
+    .bd-print-page:last-of-type { page-break-after: auto; break-after: auto; }`;
+}
+
+function writeWaiting(tab: Window) {
+  tab.document.open();
+  tab.document.write(
+    '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Impression…</title></head>' +
+      '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f3fd;font:700 16px system-ui,sans-serif;color:#4c1d95">Préparation de l’impression…</body></html>',
+  );
+  tab.document.close();
+}
+
+/** The print page: only the pages, at their exact size; the dialog opens by itself. */
+function writePrintPage(tab: Window, pages: PageImage[], size: { w: number; h: number }) {
+  const imgs = pages.map((p) => `<img class="bd-print-page" src="${p.src}" alt="">`).join('');
+  tab.document.open();
+  tab.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Imprimer — ${pages.length} page${pages.length > 1 ? 's' : ''} ${size.w.toFixed(0)}×${size.h.toFixed(0)} mm</title>
+<style>
+  ${pageCss(size)}
+  html, body { margin: 0; padding: 0; background: #fff; }
+  .bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: #f7f3fd; border-bottom: 1px solid #e9e3ff; font: 700 14px system-ui, sans-serif; color: #2d2346; }
+  .bar button { min-height: 44px; border: 0; border-radius: 14px; padding: 0 20px; background: linear-gradient(120deg, #7c3aed, #db2777); color: #fff; font: 800 15px system-ui, sans-serif; cursor: pointer; }
+  .bar small { color: #6b6889; font-weight: 600; }
+  .sheet { padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; }
+  .sheet .bd-print-page { box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  @media print {
+    .bar { display: none !important; }
+    .sheet { padding: 0; display: block; }
+    .sheet .bd-print-page { box-shadow: none; }
+  }
+</style></head><body>
+<div class="bar"><button onclick="print()">🖨️ Imprimer</button>
+<span>${pages.length} page${pages.length > 1 ? 's' : ''} · ${size.w.toFixed(0)} × ${size.h.toFixed(0)} mm</span>
+<small>Choisissez l’imprimante (ex. TSC TE200), taille réelle / 100 %, sans marges.</small></div>
+<div class="sheet">${imgs}</div>
+<script>
+  Promise.all([].map.call(document.images, function (i) { return i.decode ? i.decode().catch(function () {}) : null; }))
+    .then(function () { setTimeout(function () { print(); }, 300); });
+</script>
+</body></html>`);
+  tab.document.close();
+}
+
+/** Pop-ups blocked: print from this page, showing only the pages (kept until the next interaction). */
+function printInPage(pages: PageImage[], size: { w: number; h: number }) {
   const holder = document.createElement('div');
   holder.id = 'bd-print-pages';
-  holder.innerHTML = pages.map((p) => `<img src="${p.src}" alt="" />`).join('');
+  holder.innerHTML = pages.map((p) => `<img class="bd-print-page" src="${p.src}" alt="" />`).join('');
   const style = document.createElement('style');
   style.textContent = `
     #bd-print-pages { display: none; }
     @media print {
-      @page { size: ${wMm.toFixed(1)}mm ${hMm.toFixed(1)}mm; margin: 0; }
+      ${pageCss(size)}
       html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       body > *:not(#bd-print-pages) { display: none !important; }
       #bd-print-pages { display: block !important; }
-      #bd-print-pages img { display: block; width: ${wMm.toFixed(1)}mm; height: ${hMm.toFixed(1)}mm; page-break-after: always; break-after: page; }
-      #bd-print-pages img:last-child { page-break-after: auto; break-after: auto; }
     }`;
   document.head.appendChild(style);
   document.body.appendChild(holder);
-  await Promise.all(Array.from(holder.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined)));
-
-  const cleanup = () => {
-    holder.remove();
-    style.remove();
-  };
-  window.addEventListener('afterprint', cleanup, { once: true });
-  window.print();
+  // Phones return from print() before the preview is drawn: never remove the pages on afterprint;
+  // clean up at the next tap in the app instead.
   setTimeout(() => {
-    // Some phones never fire afterprint: clean up later (the print screen has the pages by then).
-    window.removeEventListener('afterprint', cleanup);
-    cleanup();
-  }, 60_000);
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        holder.remove();
+        style.remove();
+      },
+      { once: true },
+    );
+  }, 1500);
+  void Promise.all(Array.from(holder.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined))).then(() => window.print());
 }
