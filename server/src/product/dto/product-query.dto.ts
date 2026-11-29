@@ -97,6 +97,11 @@ export class ProductQueryDto extends PaginationDto {
   @IsOptional()
   @IsIn(["yes", "no"])
   published?: "yes" | "no";
+
+  @ApiPropertyOptional({ enum: ["photo", "surcharge", "category"], description: "Admin: produits à compléter (sans photo / surcharge / sous-catégorie)" })
+  @IsOptional()
+  @IsIn(["photo", "surcharge", "category"])
+  missing?: "photo" | "surcharge" | "category";
 }
 
 /** QR labels export: same filters + the print format ("a4" sheet, or a label roll like "50x30" in mm). */

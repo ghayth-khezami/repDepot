@@ -177,6 +177,15 @@ export class ProductController {
     return this.productService.setPublished(dto.ids, dto.published);
   }
 
+  @Get("admin/todo")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @SkipThrottle()
+  @ApiOperation({ summary: "Admin: nombre de produits en vente à compléter (photo, surcharge, sous-catégorie)" })
+  todo() {
+    return this.productService.todoCounts();
+  }
+
   @Get("admin/list")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)

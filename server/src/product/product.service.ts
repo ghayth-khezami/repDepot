@@ -14,6 +14,13 @@ import { UpdateProductDto } from "./dto/update-product.dto";
 import { ProductQueryDto } from "./dto/product-query.dto";
 import { PaginatedResponse } from "../common/dto/pagination.dto";
 
+/** What « à compléter » means for a product (admin guide in Produits). */
+const MISSING_WHERE: Record<"photo" | "surcharge" | "category", Prisma.ProductWhereInput> = {
+  photo: { photos: { none: {} } },
+  surcharge: { OR: [{ surcharge: null }, { surcharge: 0 }] },
+  category: { subCategoryId: null },
+};
+
 @Injectable()
 export class ProductService {
   constructor(private prisma: PrismaService) {}
@@ -306,6 +313,9 @@ export class ProductService {
     if (isDispo !== undefined) {
       where.isDispo = isDispo;
     }
+
+    // Admin « À compléter » guide: products missing a photo / a surcharge / their (sub-)category.
+    if (!sanitize && query.missing) where.AND = [...(where.AND ?? []), MISSING_WHERE[query.missing]];
 
     const AGE_TITLES: Record<string, string[]> = {
       "0-6": ["0-3 mois", "3-6 mois", "0-6 mois", "0-6"],
@@ -702,6 +712,18 @@ export class ProductService {
     // Manual "Vendu": nobody is notified yet (the déposant is told when the order is created).
     const notification = to === "PAYE" ? summary : null;
     return { id, from, stage: to, notification };
+  }
+
+  /** Admin guide: how many products still for sale need completing (photo, surcharge, sub-category). */
+  async todoCounts() {
+    const base = { status: ProductStatus.EN_VENTE };
+    const [photo, surcharge, category, any] = await Promise.all([
+      this.prisma.product.count({ where: { ...base, ...MISSING_WHERE.photo } }),
+      this.prisma.product.count({ where: { ...base, ...MISSING_WHERE.surcharge } }),
+      this.prisma.product.count({ where: { ...base, ...MISSING_WHERE.category } }),
+      this.prisma.product.count({ where: { ...base, OR: [MISSING_WHERE.photo, MISSING_WHERE.surcharge, MISSING_WHERE.category] } }),
+    ]);
+    return { photo, surcharge, category, total: any };
   }
 
   /** Products for the QR sheet, honouring the same filters as the admin list (max 1 000). */

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import HeartButton from './HeartButton';
 import InstagramStorySheet from './InstagramStorySheet';
 import LabelPrintSheet from './LabelPrintSheet';
+import PhotoCarousel from '../../components/PhotoCarousel';
 import OrderBadge from './OrderBadge';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -55,7 +56,6 @@ export default function ProductDetailSheet({
   const { data, isLoading, isError } = useGetProductQuery(id);
   const p = data as FullProduct | undefined;
   const navigate = useNavigate();
-  const [photo, setPhoto] = useState(0);
   const [more, setMore] = useState(false);
   const [menu, setMenu] = useState(false);
   const [story, setStory] = useState(false);
@@ -117,10 +117,10 @@ export default function ProductDetailSheet({
         ) : (
           <>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4">
-              {/* Photo */}
+              {/* Photos: swipe, or they change by themselves every 3 s */}
               <div className="relative overflow-hidden rounded-3xl bg-bd-lilac/50">
                 {p.photos?.length ? (
-                  <img src={uploadUrl(p.photos[photo]?.photoDoc ?? p.photos[0].photoDoc)} alt="" className="aspect-[4/3] w-full object-cover" />
+                  <PhotoCarousel photos={p.photos.map((ph) => uploadUrl(ph.photoDoc))} alt={p.productName} eager className="aspect-[4/3] w-full" />
                 ) : (
                   <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 text-bd-violet">
                     <Package size={44} strokeWidth={1.6} aria-hidden />
@@ -129,13 +129,6 @@ export default function ProductDetailSheet({
                     </button>
                   </div>
                 )}
-                {(p.photos?.length ?? 0) > 1 ? (
-                  <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
-                    {p.photos!.map((ph, i) => (
-                      <button key={ph.id} type="button" onClick={() => setPhoto(i)} aria-label={`Photo ${i + 1}`} className={cn('h-2.5 rounded-full transition-all', i === photo ? 'w-6 bg-white' : 'w-2.5 bg-white/60')} />
-                    ))}
-                  </div>
-                ) : null}
               </div>
 
               {/* Identity + status */}

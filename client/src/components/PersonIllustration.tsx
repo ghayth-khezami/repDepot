@@ -54,8 +54,29 @@ ${hairFront}
 </svg>`;
 }
 
-/** Déposant avatar: woman / man illustration (or neutral). */
+/** Head-and-shoulders crops of the Madame / Monsieur illustrations (same people as on the map). */
+const AVATAR: Partial<Record<'F' | 'M', string>> = { F: '/pins/madame-avatar.png', M: '/pins/monsieur-avatar.png' };
+
+/** Déposant avatar: Madame / Monsieur illustration from the chosen gender (or neutral). */
 export default function PersonIllustration({ gender, size = 44, className, label }: { gender: Gender; size?: number; className?: string; label?: string }) {
+  const src = gender === 'F' || gender === 'M' ? AVATAR[gender] : undefined;
+  if (src) {
+    return (
+      <span
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+        className={cn(
+          'inline-flex shrink-0 overflow-hidden rounded-full ring-2 drop-shadow-[0_4px_8px_rgba(76,29,149,0.18)]',
+          gender === 'F' ? 'bg-gradient-to-b from-pink-100 to-fuchsia-200 ring-pink-200' : 'bg-gradient-to-b from-sky-100 to-indigo-200 ring-indigo-200',
+          className,
+        )}
+        style={{ width: size, height: size }}
+      >
+        <img src={src} alt="" width={size} height={size} loading="lazy" draggable={false} className="h-full w-full object-cover object-top" />
+      </span>
+    );
+  }
   return (
     <span
       role={label ? 'img' : undefined}

@@ -13,31 +13,18 @@ import {
   Tag,
   UserRound,
   CircleDot,
-  Check,
-  EyeOff,
   Globe,
 } from 'lucide-react';
 import { useGetProductsFeedInfiniteQuery, type ProductFeedArgs, type ProductStage } from '../../store/api/productApi';
 import { useGetCategoriesFeedInfiniteQuery } from '../../store/api/categoryApi';
 import { useGetCoClientsFeedInfiniteQuery } from '../../store/api/coClientApi';
 import InfinitePickerList from '../../components/InfinitePickerList';
-import HeartButton from './HeartButton';
-import OrderBadge from './OrderBadge';
 import { usePublishProductsMutation } from '../../store/api/productApi';
 
-function SiteBadge({ published, className }: { published?: boolean; className?: string }) {
-  return (
-    <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold', published ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600', className)} title={published ? 'Visible sur le site' : 'Non publié sur le site'}>
-      {published ? <Globe size={11} aria-hidden /> : <EyeOff size={11} aria-hidden />} {published ? 'En ligne' : 'Hors ligne'}
-    </span>
-  );
-}
 import type { Category, CoClient } from '../../types';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
-import { uploadUrl } from '../../lib/apiBase';
-import { formatTnd, toMillimes } from '../../lib/money';
 import { cn } from '../../lib/cn';
 import { exportPath } from '../../components/ExcelButton';
 import {
@@ -47,7 +34,6 @@ import {
   FilterChip,
   FilterChips,
   InfiniteSentinel,
-  ListRow,
   PageHeader,
   SearchBar,
   SegmentedFilter,
@@ -60,8 +46,11 @@ import {
   useDesktopPager,
   useIsDesktop,
 } from '../../components/ui';
-import StageControl, { STAGE_META, stageFrom } from './StageControl';
+import { STAGE_META } from './StageControl';
 import LabelPrintSheet, { productLabelTarget, type LabelTarget } from './LabelPrintSheet';
+import ProductGridCard from './ProductGridCard';
+import ProductsTodoGuide from './ProductsTodoGuide';
+import type { MissingKey } from './missing';
 import type { Product } from '../../types';
 
 type Segment = 'all' | 'depot' | 'achat';
@@ -109,6 +98,8 @@ export default function ProductsList({
   /** Label sheet target: all the listed products, or one product (download / print). */
   const [labelTarget, setLabelTarget] = useState<LabelTarget | null>(null);
   const [site, setSite] = useState<'yes' | 'no' | null>(null);
+  /** « À compléter » guide filter. */
+  const [missing, setMissing] = useState<MissingKey | null>(null);
   /** Selection mode: pick products, then "Publier" / "Retirer du site". */
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -142,6 +133,7 @@ export default function ProductsList({
     coclientId: deposant?.id,
     sort: SORTS[sort].value,
     published: site ?? undefined,
+    missing: missing ?? undefined,
   };
   const feed = useGetProductsFeedInfiniteQuery(args);
   const pages = feed.data?.pages ?? [];
@@ -221,6 +213,14 @@ export default function ProductsList({
         </FilterChips>
       </div>
 
+      <ProductsTodoGuide
+        active={missing}
+        onPick={(k) => {
+          setMissing(k);
+          if (k) setStage('EN_VENTE');
+        }}
+      />
+
       <div className="mb-2 mt-4 flex items-center justify-between">
         <p className="text-sm font-bold text-bd-muted tabular-nums">{meta ? `${meta.total} produit${meta.total > 1 ? 's' : ''}` : ' '}</p>
         <button type="button" onClick={() => setSort((s) => (s + 1) % SORTS.length)} className="bd-focus inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2 text-sm font-extrabold text-bd-ink">
@@ -229,117 +229,45 @@ export default function ProductsList({
       </div>
 
       {feed.isLoading ? (
-        <div className="space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[76px]" />)}</div>
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="aspect-[3/4] rounded-[22px]" />)}</div>
       ) : feed.isError ? (
         <EmptyState icon={Package} title="Impossible de charger les produits" action={<button type="button" onClick={() => void feed.refetch()} className="bd-focus rounded-full bg-grad-pink-strong px-5 py-2.5 font-extrabold text-white">Réessayer</button>} />
       ) : products.length && isDesktop ? (
         <>
           <ul className={cn('grid grid-cols-2 gap-4 transition-opacity lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5', (pager.loading || (feed.isFetching && !feed.isFetchingNextPage)) && 'opacity-60')}>
             {pager.pageItems.map((p) => (
-              <li key={p.id} className={cn('bd-anim-fade-up group flex flex-col overflow-hidden rounded-3xl border bg-bd-surface shadow-card transition hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,29,149,0.16)]', selecting && selected.has(p.id) ? 'border-bd-violet ring-4 ring-bd-violet/20' : 'border-bd-line/10')}>
-                <button type="button" onClick={() => (selecting ? toggleSel(p.id) : onOpen(p))} className="bd-focus relative block aspect-[4/3] w-full overflow-hidden bg-bd-lilac/50 text-left">
-                  {selecting ? (
-                    <span className={cn('absolute right-3 top-3 z-[1] flex h-8 w-8 items-center justify-center rounded-lg border-2 shadow', selected.has(p.id) ? 'border-bd-violet bg-bd-violet text-white' : 'border-white bg-white/80')}>
-                      {selected.has(p.id) ? <Check size={18} strokeWidth={3} aria-hidden /> : null}
-                    </span>
-                  ) : (
-                    <SiteBadge published={p.isPublished} className="absolute right-3 top-3 z-[1]" />
-                  )}
-                  {p.photos?.[0] ? (
-                    <img src={uploadUrl(p.photos[0].photoDoc)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                  ) : (
-                    <Package size={40} aria-hidden className="absolute inset-0 m-auto text-bd-violet/50" />
-                  )}
-                  <span className={cn('absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-extrabold shadow', p.isDepot ? 'bg-bd-surface/95 text-bd-violet-strong' : 'bg-bd-surface/95 text-bd-pink-strong')}>
-                    {p.isDepot ? 'Dépôt' : 'Achat'}
-                  </span>
-                </button>
-                <div className="flex flex-1 flex-col gap-2 p-4">
-                  <button type="button" onClick={() => (selecting ? toggleSel(p.id) : onOpen(p))} className="bd-focus min-w-0 rounded-lg text-left">
-                    <span className="block truncate text-[11px] font-extrabold uppercase tracking-wide text-bd-muted">
-                      {p.ref ?? ''} · {p.depositRequest?.contractNumber ?? (p.isDepot ? 'Dépôt' : 'Stock boutique')}
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 min-h-[2.6em] text-[15px] font-extrabold leading-tight text-bd-ink">{p.productName}</span>
-                  </button>
-                  <p className="text-lg font-black tabular-nums text-bd-ink">{formatTnd(toMillimes(p.PrixVente))}</p>
-                  <div className="mt-auto flex flex-wrap items-center gap-1">
-                    <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!(p as { orderStatus?: string | null }).orderStatus} size="sm" />
-                    <OrderBadge status={(p as { orderStatus?: string | null }).orderStatus} />
-                    <span className="flex-1" />
-                    <HeartButton productId={p.id} name={p.productName} />
-                    <button
-                      type="button"
-                      aria-label={`QR de ${p.productName}`}
-                      title="Étiquette QR : télécharger ou imprimer"
-                      onClick={() => setLabelTarget(productLabelTarget(p))}
-                      className="bd-focus flex h-10 w-10 items-center justify-center rounded-xl text-bd-violet hover:bg-bd-lilac/60"
-                    >
-                      <QrCode size={18} aria-hidden />
-                    </button>
-                  </div>
-                </div>
-              </li>
+              <ProductGridCard
+                key={p.id}
+                p={p}
+                selecting={selecting}
+                selected={selected.has(p.id)}
+                onOpen={() => onOpen(p)}
+                onToggle={() => toggleSel(p.id)}
+                onLabels={() => setLabelTarget(productLabelTarget(p))}
+              />
             ))}
             {pager.loading && !pager.pageItems.length ? [0, 1, 2, 3].map((i) => <li key={i}><Skeleton className="h-72" /></li>) : null}
           </ul>
           <Pager page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={(n) => { pager.setPage(n); window.document.querySelector('.bo-page')?.scrollTo({ top: 0, behavior: 'smooth' }); }} />
         </>
       ) : products.length ? (
-        <ul className={cn('space-y-2 transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
-          {products.map((p) => {
-            const lotLabel = p.depositRequest?.contractNumber ?? (p.isDepot ? 'Dépôt' : 'Stock boutique');
-            return (
-              <ListRow
-                key={p.id}
-                onClick={() => (selecting ? toggleSel(p.id) : onOpen(p))}
-                selected={selecting && selected.has(p.id)}
-                thumb={
-                  <span className="relative flex h-full w-full items-center justify-center">
-                    {p.photos?.[0] ? <img src={uploadUrl(p.photos[0].photoDoc)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Package size={22} aria-hidden />}
-                    {selecting ? (
-                      <span className={cn('absolute inset-0 flex items-center justify-center', selected.has(p.id) ? 'bg-bd-violet/70 text-white' : 'bg-black/10')}>
-                        {selected.has(p.id) ? <Check size={22} strokeWidth={3} aria-hidden /> : null}
-                      </span>
-                    ) : null}
-                  </span>
-                }
-                meta={`${p.ref ?? ''} · ${lotLabel}`}
-                title={p.productName}
-                subtitle={
-                  <>
-                    <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-extrabold', p.isDepot ? 'bg-violet-100 text-bd-violet-strong dark:bg-violet-500/20' : 'bg-bd-blush text-bd-pink-strong')}>
-                      {p.isDepot ? 'Dépôt' : 'Achat'}
-                    </span>
-                    <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!(p as { orderStatus?: string | null }).orderStatus} size="sm" />
-                    <OrderBadge status={(p as { orderStatus?: string | null }).orderStatus} />
-                    <SiteBadge published={p.isPublished} />
-                  </>
-                }
-                trailing={
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <HeartButton productId={p.id} name={p.productName} className="h-9 w-9" />
-                    <span className="text-right">
-                      <span className="block text-[15px] font-black tabular-nums text-bd-ink">{formatTnd(toMillimes(p.PrixVente), false)}</span>
-                      <span className="block text-[10px] font-extrabold text-bd-muted">TND</span>
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`QR de ${p.productName}`}
-                      title="Étiquette QR : télécharger ou imprimer"
-                      onClick={() => setLabelTarget(productLabelTarget(p))}
-                      className="bd-focus flex h-11 w-11 items-center justify-center rounded-xl text-bd-violet hover:bg-bd-lilac/60"
-                    >
-                      <QrCode size={18} aria-hidden />
-                    </button>
-                  </div>
-                }
-              />
-            );
-          })}
-          <InfiniteSentinel onReach={() => feed.hasNextPage && !feed.isFetchingNextPage && void feed.fetchNextPage()} disabled={!feed.hasNextPage} loading={feed.isFetchingNextPage} />
+        <ul className={cn('grid grid-cols-2 gap-2.5 transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
+          {products.map((p) => (
+            <ProductGridCard
+              key={p.id}
+              p={p}
+              compact
+              selecting={selecting}
+              selected={selected.has(p.id)}
+              onOpen={() => onOpen(p)}
+              onToggle={() => toggleSel(p.id)}
+              onLabels={() => setLabelTarget(productLabelTarget(p))}
+            />
+          ))}
+          <li className="col-span-2" aria-hidden={!feed.hasNextPage}><InfiniteSentinel onReach={() => feed.hasNextPage && !feed.isFetchingNextPage && void feed.fetchNextPage()} disabled={!feed.hasNextPage} loading={feed.isFetchingNextPage} /></li>
         </ul>
       ) : (
-        <EmptyState icon={Package} title={search || category || lot || stage || deposant ? 'Aucun produit pour ces filtres' : 'Aucun produit pour le moment'}>
+        <EmptyState icon={Package} title={search || category || lot || stage || deposant || missing ? 'Aucun produit pour ces filtres' : 'Aucun produit pour le moment'}>
           {search ? `Rien ne correspond à « ${search} ».` : 'Ajoutez un produit ou créez un dépôt.'}
         </EmptyState>
       )}

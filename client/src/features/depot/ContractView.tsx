@@ -302,6 +302,7 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
               Étiquettes QR
             </Button>
             <LabelPrintSheet
+              printable
               open={labels}
               onClose={() => setLabels(false)}
               path={`/depots/${c.id}/labels.pdf`}

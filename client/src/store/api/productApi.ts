@@ -92,6 +92,11 @@ export const productApi = baseApi.injectEndpoints({
       }),
       providesTags: ['Product'],
     }),
+    /** Admin guide: products for sale still to complete (photo, surcharge, sub-category). */
+    getProductsTodo: builder.query<{ photo: number; surcharge: number; category: number; total: number }, void>({
+      query: () => '/products/admin/todo',
+      providesTags: ['Product'],
+    }),
     /** « Améliorer » : AI-corrected product description (nothing is saved). */
     refineDescription: builder.mutation<{ text: string; engine: 'free' | 'claude'; changes?: number }, { text: string; productName?: string; category?: string }>({
       query: (body) => ({ url: '/ai/refine-description', method: 'POST', body }),
@@ -137,6 +142,8 @@ export interface ProductFeedArgs {
   sort?: 'price_asc' | 'price_desc';
   /** Storefront: published ("yes") / not published ("no"). */
   published?: 'yes' | 'no';
+  /** Admin « À compléter »: products without photo / surcharge / sub-category. */
+  missing?: 'photo' | 'surcharge' | 'category';
 }
 export interface NotifySummary {
   sent: number;
@@ -147,6 +154,7 @@ export interface NotifySummary {
 }
 
 export const {
+  useGetProductsTodoQuery,
   useRefineDescriptionMutation,
   useChangeLifecycleMutation,
   usePublishProductsMutation,

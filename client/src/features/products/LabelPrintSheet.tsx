@@ -117,6 +117,7 @@ export default function LabelPrintSheet({
   filename,
   subtitle,
   sample,
+  printable = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -125,6 +126,8 @@ export default function LabelPrintSheet({
   filename: string;
   subtitle?: string;
   sample?: LabelSample;
+  /** « Imprimer directement » button (contract page only; products and déposants: download only). */
+  printable?: boolean;
 }) {
   const { showToast } = useToast();
   const [format, setFormat] = useState<LabelFormat>(getLabelFormat);
@@ -296,16 +299,20 @@ export default function LabelPrintSheet({
             </details>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className={cn('grid gap-2', printable ? 'grid-cols-2' : 'grid-cols-1')}>
             <button
               type="button"
               disabled={!!busy}
               onClick={() => void download()}
-              className="bd-focus inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 border-bd-violet/30 bg-bd-surface px-3 text-[15px] font-extrabold text-bd-violet-strong transition active:scale-[0.98] disabled:opacity-60"
+              className={cn(
+                'bd-focus inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl px-3 text-[15px] font-extrabold transition active:scale-[0.98] disabled:opacity-60',
+                printable ? 'border-2 border-bd-violet/30 bg-bd-surface text-bd-violet-strong' : 'bg-grad-violet-strong text-white shadow-glow-violet',
+              )}
             >
-              {busy === 'download' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-bd-violet/30 border-t-bd-violet" aria-hidden /> : <Download size={19} aria-hidden />}
-              {busy === 'download' ? 'Préparation…' : 'Télécharger'}
+              {busy === 'download' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-current/30 border-t-current" aria-hidden /> : <Download size={19} aria-hidden />}
+              {busy === 'download' ? 'Préparation…' : printable ? 'Télécharger' : 'Télécharger le PDF des étiquettes'}
             </button>
+            {printable ? (
             <button
               type="button"
               disabled={!!busy}
@@ -315,6 +322,7 @@ export default function LabelPrintSheet({
               {busy === 'print' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden /> : <Printer size={19} aria-hidden />}
               {busy === 'print' ? 'Préparation…' : 'Imprimer directement'}
             </button>
+            ) : null}
           </div>
         </div>
       </div>

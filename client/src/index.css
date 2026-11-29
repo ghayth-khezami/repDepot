@@ -605,3 +605,14 @@ html.dark .bo-page :is(.divide-y, .divide-gray-100, .divide-gray-200) > :not(:fi
 .bd-refined { animation: bd-refined 1.4s ease-out; }
 @keyframes bd-refined { 0% { box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.55); background-color: rgba(237, 233, 254, 0.9); } 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); } }
 @media (prefers-reduced-motion: reduce) { .bd-refined { animation: none; } }
+
+/* Photo carousels: no scrollbar */
+.bd-no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.bd-no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* « À compléter » warning on product cards: gentle wiggle + glow, so it catches the eye */
+.bd-missing { animation: bd-missing-glow 2s ease-in-out infinite; }
+.bd-missing-icon { animation: bd-missing-wiggle 2s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes bd-missing-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); } 50% { box-shadow: 0 0 0 5px rgba(251, 191, 36, 0); } }
+@keyframes bd-missing-wiggle { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 82% { transform: rotate(12deg); } 88% { transform: rotate(-8deg); } 94% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .bd-missing, .bd-missing-icon { animation: none; } }

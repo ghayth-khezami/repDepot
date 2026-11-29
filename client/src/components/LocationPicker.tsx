@@ -102,7 +102,6 @@ export default function LocationPicker({
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const [fly, setFly] = useState<{ pos: [number, number]; n: number } | null>(null);
-  const [mapAddress, setMapAddress] = useState<string | null>(null); // reverse-geocoded, offered to the user
   const [locating, setLocating] = useState(false);
   const flyN = useRef(0);
   const icon = useMemo(() => personIcon(gender ?? null, name || undefined, null), [gender, name]);
@@ -118,8 +117,10 @@ export default function LocationPicker({
     const t = window.setTimeout(async () => {
       setSearching(true);
       try {
-        setPlaces(await searchPlaces(q, pos ?? TUNIS, ctrl.signal));
-        setOpen(true);
+        const found = await searchPlaces(q, pos ?? TUNIS, ctrl.signal);
+        setPlaces(found);
+        setOpen(found.length > 1);
+        if (found[0]) applyPlace(found[0]);
       } catch {
         /* aborted / offline */
       } finally {
@@ -135,22 +136,24 @@ export default function LocationPicker({
 
   const flyTo = (p: [number, number]) => setFly({ pos: p, n: ++flyN.current });
 
-  const choosePlace = (p: Place) => {
+  /** A found place becomes the address + the pin. */
+  const applyPlace = (p: Place) => {
     onChange({ address: p.label, lat: p.pos[0], lng: p.pos[1] });
-    setMapAddress(null);
-    setQuery('');
-    setPlaces([]);
-    setOpen(false);
     flyTo(p.pos);
   };
 
-  /** Pin placed / dragged: the position is saved at once; the address is filled if empty, else offered. */
+  const choosePlace = (p: Place) => {
+    applyPlace(p);
+    setQuery('');
+    setPlaces([]);
+    setOpen(false);
+  };
+
+  /** Pin placed / dragged: position saved at once, the address is the place under the pin. */
   const placePin = async (p: [number, number]) => {
     onChange({ address: value.address, lat: p[0], lng: p[1] });
-    const label = await reverse(p);
-    if (!label) return;
-    if (!value.address.trim()) onChange({ address: label, lat: p[0], lng: p[1] });
-    else if (label !== value.address) setMapAddress(label);
+    const label = (await reverse(p)) ?? `${p[0].toFixed(5)}, ${p[1].toFixed(5)}`;
+    onChange({ address: label, lat: p[0], lng: p[1] });
   };
 
   const locateMe = () => {
@@ -170,23 +173,10 @@ export default function LocationPicker({
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-extrabold text-bd-ink" htmlFor="loc-address">
+      <p className="block text-sm font-extrabold text-bd-ink">
         Adresse{required ? <span className="text-bd-pink-strong"> *</span> : null}
-      </label>
-
-      {/* Address printed on the contract (free text) */}
-      <div className={cn('flex min-h-[48px] items-center gap-2 rounded-2xl border bg-bd-surface px-3', error ? 'border-bd-danger' : 'border-bd-line/20 focus-within:border-bd-violet')}>
-        <MapPin size={18} className="shrink-0 text-bd-violet" aria-hidden />
-        <input
-          id="loc-address"
-          value={value.address}
-          onChange={(e) => onChange({ ...value, address: e.target.value })}
-          autoComplete="street-address"
-          placeholder="Rue, quartier, ville"
-          className="min-w-0 flex-1 bg-transparent py-2 text-base font-semibold text-bd-ink outline-none placeholder:text-bd-muted/70"
-        />
-      </div>
-      {error ? <p className="text-xs font-bold text-bd-danger">{error}</p> : null}
+        <span className="ml-1 text-xs font-bold text-bd-muted">· cherchez un lieu ou touchez la carte</span>
+      </p>
 
       {/* Map + place search */}
       <div className="relative overflow-hidden rounded-2xl border border-bd-line/15">
@@ -274,20 +264,14 @@ export default function LocationPicker({
         </div>
       </div>
 
-      {mapAddress ? (
-        <div className="bd-anim-pop flex items-center gap-2 rounded-2xl bg-bd-lilac/50 px-3 py-2 text-xs font-bold text-bd-ink">
-          <MapPin size={14} className="shrink-0 text-bd-violet" aria-hidden />
-          <span className="min-w-0 flex-1">
-            Adresse de la carte : <span className="font-extrabold">{mapAddress}</span>
-          </span>
-          <button type="button" onClick={() => (onChange({ ...value, address: mapAddress }), setMapAddress(null))} className="bd-focus shrink-0 rounded-full bg-bd-violet px-2.5 py-1 text-white">
-            Utiliser
-          </button>
-          <button type="button" onClick={() => setMapAddress(null)} aria-label="Garder mon adresse" className="bd-focus shrink-0 rounded-full p-1 text-bd-muted">
-            <X size={14} aria-hidden />
-          </button>
-        </div>
-      ) : null}
+      {/* The address printed on the contract: always the chosen place (no free typing). */}
+      <div className={cn('flex min-h-[48px] items-center gap-2 rounded-2xl border px-3 py-2', error ? 'border-bd-danger bg-rose-50 dark:bg-rose-500/10' : value.address ? 'border-bd-violet/30 bg-bd-lilac/40' : 'border-dashed border-bd-line/30 bg-bd-surface')}>
+        <MapPin size={18} className={cn('shrink-0', value.address ? 'text-bd-violet' : 'text-bd-muted')} aria-hidden />
+        <span className={cn('min-w-0 flex-1 text-sm font-bold', value.address ? 'text-bd-ink' : 'text-bd-muted')}>
+          {value.address || 'Aucune adresse : cherchez un lieu ou touchez la carte'}
+        </span>
+      </div>
+      {error ? <p className="text-xs font-bold text-bd-danger">{error}</p> : null}
     </div>
   );
 }
