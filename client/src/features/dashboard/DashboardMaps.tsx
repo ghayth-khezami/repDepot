@@ -283,26 +283,56 @@ export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParam
     ];
   });
 
-  const depotPoints: Point[] = depots.items.flatMap((d) => {
+  // One pin per déposant (all his contracts in the popup)…
+  const byDeposant = new Map<string, DepotLocation[]>();
+  for (const d of depots.items) {
+    const list = byDeposant.get(d.deposantId);
+    if (list) list.push(d);
+    else byDeposant.set(d.deposantId, [d]);
+  }
+  const people = [...byDeposant.values()].flatMap((contracts) => {
+    const d = contracts.find((c) => c.lat != null && c.lng != null) ?? contracts[0];
     const pos: [number, number] | null = d.lat != null && d.lng != null ? [d.lat, d.lng] : geo(d.address);
-    if (!pos) return [];
-    return [
-      {
-        id: d.id,
-        pos,
-        icon: personIcon(d.gender, d.deposant, d.ending ? 'red' : d.unpaid ? 'yellow' : null),
-        popup: (
-          <>
-            <p className="text-sm font-bold">{d.deposant} · N° {d.number}</p>
-            <p className="text-xs">{d.contractNumber} · {new Date(d.date).toLocaleDateString('fr-FR')}</p>
-            <p className="text-xs font-bold">{d.items} article(s) · {tnd(d.value)}</p>
-            {d.ending ? <p className="text-xs font-bold text-red-600">Contrat bientôt terminé{d.expiresAt ? ` (${new Date(d.expiresAt).toLocaleDateString('fr-FR')})` : ''}</p> : null}
-            {d.unpaid ? <p className="text-xs font-bold text-amber-600">Articles vendus non payés</p> : null}
-            <PopupAction onClick={() => onSuivi(d.deposantId)}>Voir le suivi</PopupAction>
-          </>
-        ),
-      },
-    ];
+    return pos ? [{ d, pos, contracts }] : [];
+  });
+  // …and several people at the same place (≈ 10 m) stand side by side instead of on top of each other.
+  const spot = (pos: [number, number]) => `${pos[0].toFixed(4)},${pos[1].toFixed(4)}`;
+  const crowd = new Map<string, number>();
+  for (const p of people) crowd.set(spot(p.pos), (crowd.get(spot(p.pos)) ?? 0) + 1);
+  const seat = new Map<string, number>();
+  const PIN_GAP = 84; // px between two people at the same place
+
+  const depotPoints: Point[] = people.map(({ d, pos, contracts }) => {
+    const key = spot(pos);
+    const n = crowd.get(key) ?? 1;
+    const i = seat.get(key) ?? 0;
+    seat.set(key, i + 1);
+    const shift = (i - (n - 1) / 2) * PIN_GAP;
+    const ending = contracts.some((c) => c.ending);
+    const unpaid = contracts.some((c) => c.unpaid);
+    const items = contracts.reduce((t, c) => t + c.items, 0);
+    const value = contracts.reduce((t, c) => t + c.value, 0);
+    return {
+      id: d.deposantId,
+      pos,
+      icon: personIcon(d.gender, d.deposant, ending ? 'red' : unpaid ? 'yellow' : null, shift),
+      popup: (
+        <>
+          <p className="text-sm font-bold">{d.deposant} · N° {d.number}</p>
+          {contracts.map((c) => (
+            <p key={c.id} className="text-xs">
+              {c.contractNumber} · {new Date(c.date).toLocaleDateString('fr-FR')}
+              {c.ending ? <span className="font-bold text-red-600"> · se termine{c.expiresAt ? ` le ${new Date(c.expiresAt).toLocaleDateString('fr-FR')}` : ''}</span> : null}
+            </p>
+          ))}
+          <p className="text-xs font-bold">{items} article(s) · {tnd(value)}</p>
+          {ending ? <p className="text-xs font-bold text-red-600">Contrat bientôt terminé</p> : null}
+          {unpaid ? <p className="text-xs font-bold text-amber-600">Articles vendus non payés</p> : null}
+          {n > 1 ? <p className="text-[11px] text-gray-500">{n} déposants à cette adresse</p> : null}
+          <PopupAction onClick={() => onSuivi(d.deposantId)}>Voir le suivi</PopupAction>
+        </>
+      ),
+    };
   });
 
   return (

@@ -40,12 +40,37 @@ export function orderIcon(opts: { label?: string; alert?: PinAlert; tone?: 'pink
   });
 }
 
-export function personIcon(gender: Gender, label?: string, alert?: PinAlert) {
+/** Full-body illustrations (public/pins): Monsieur / Madame, from the déposant's illustration choice. */
+const FIGURE: Partial<Record<'F' | 'M', { src: string; w: number }>> = {
+  M: { src: '/pins/monsieur.png', w: 23 },
+  F: { src: '/pins/madame.png', w: 21 },
+};
+const FIGURE_H = 72;
+
+/**
+ * Déposant pin: the Monsieur / Madame illustration with the full name under it.
+ * `shiftX` (px) moves the drawing sideways without moving the position: used to show several
+ * déposants living at the same place side by side instead of on top of each other.
+ */
+export function personIcon(gender: Gender, label?: string, alert?: PinAlert, shiftX = 0) {
+  const fig = gender === 'F' || gender === 'M' ? FIGURE[gender] : undefined;
+  if (!fig) {
+    return L.divIcon({
+      className: 'bd-person-pin',
+      html: wrap(personSvg(gender, 46), label, alert),
+      iconSize: [96, 70],
+      iconAnchor: [48 - shiftX, 62],
+      popupAnchor: [shiftX, -58],
+    });
+  }
+  const ring = alert ? `<span class="bd-pin-alert bd-pin-alert--figure bd-pin-alert--${alert}"></span>` : '';
+  const name = label ? `<span class="bd-person-pin__name bd-person-pin__name--full">${esc(label)}</span>` : '';
   return L.divIcon({
     className: 'bd-person-pin',
-    html: wrap(personSvg(gender, 46), label?.split(' ')[0], alert),
-    iconSize: [60, 70],
-    iconAnchor: [30, 62],
-    popupAnchor: [0, -58],
+    html: `<div class="bd-person-pin__wrap bd-person-pin__wrap--figure">${ring}<img src="${fig.src}" alt="" width="${fig.w}" height="${FIGURE_H}" draggable="false" />${name}</div>`,
+    iconSize: [96, FIGURE_H + 34],
+    // The feet are the exact position.
+    iconAnchor: [48 - shiftX, FIGURE_H],
+    popupAnchor: [shiftX, -FIGURE_H + 4],
   });
 }

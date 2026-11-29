@@ -463,6 +463,12 @@ html.dark body {
 .bd-person-pin__wrap { display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 6px 10px rgba(76, 29, 149, 0.35)); transition: transform 0.2s; }
 .bd-person-pin__wrap:hover { transform: translateY(-3px) scale(1.06); }
 .bd-person-pin__name { margin-top: -4px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 9999px; background: #fff; padding: 1px 7px; font: 800 11px/1.4 system-ui, sans-serif; color: #1e1b4b; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+/* Full-body Monsieur / Madame pins: full name under the feet, 2 lines max */
+.bd-person-pin__wrap--figure { filter: drop-shadow(0 4px 6px rgba(76, 29, 149, 0.3)); }
+.bd-person-pin__wrap--figure img { display: block; height: 72px; width: auto; user-select: none; }
+.bd-person-pin__name--full { margin-top: 2px; max-width: 78px; white-space: normal; text-align: center; line-height: 1.2; padding: 2px 7px; font-size: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; border-radius: 10px; }
+/* alert glow on the ground, at the feet (more specific than .bd-pin-alert below) */
+.bd-person-pin__wrap--figure .bd-pin-alert--figure { top: 70px; width: 50px; height: 16px; margin: -8px 0 0 -25px; }
 
 /* Toasts (success / error / warning / info cards) */
 @keyframes bd-toast-in { from { opacity: 0; transform: translate3d(0, -12px, 0) scale(0.97); } to { opacity: 1; transform: none; } }
