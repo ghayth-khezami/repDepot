@@ -15,6 +15,33 @@ export interface LabelSample {
   ref?: string | null;
 }
 
+/** What a label sheet prints: one product, a contract's products, or a filtered list. */
+export interface LabelTarget {
+  path: string;
+  filename: string;
+  subtitle?: string;
+  sample?: LabelSample;
+}
+
+/** One product's label (same QR = its unique ref, wherever it is printed from). */
+export function productLabelTarget(p: { id: string; ref?: string | null; productName: string; description?: string | null; PrixVente: number | string }): LabelTarget {
+  return {
+    path: `/products/${p.id}/qr-card/pdf`,
+    filename: `etiquette-${p.ref ?? p.id}`,
+    subtitle: p.productName,
+    sample: { name: p.productName, description: p.description, price: `${Number(p.PrixVente).toFixed(2).replace('.', ',')} TND`, ref: p.ref },
+  };
+}
+
+/** All the articles of one contract (same QR codes as each product's own label). */
+export function contractLabelTarget(c: { id: string; contractNumber?: string | null }, count?: number): LabelTarget {
+  return {
+    path: `/depots/${c.id}/labels.pdf`,
+    filename: `etiquettes-${c.contractNumber ?? 'contrat'}`,
+    subtitle: `${count != null ? `${count} article${count > 1 ? 's' : ''} · ` : ''}contrat ${c.contractNumber ?? ''}`.trim(),
+  };
+}
+
 const DEFAULT_SAMPLE: LabelSample = { name: 'Poussette Chicco Liteway', description: 'Pliable, habillage pluie, très bon état', price: '185,00 TND', ref: 'D-12-03' };
 
 /** Real QR (same payload as the printed one) drawn as SVG squares. */
@@ -268,25 +295,24 @@ export default function LabelPrintSheet({
             </details>
           ) : null}
 
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => void print()}
-              className="bd-focus inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-grad-violet-strong px-4 text-[15px] font-extrabold text-white shadow-glow-violet transition active:scale-[0.98] disabled:opacity-60"
-            >
-              {busy === 'print' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden /> : <Printer size={19} aria-hidden />}
-              {busy === 'print' ? 'Préparation…' : 'Imprimer'}
-            </button>
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               disabled={!!busy}
               onClick={() => void download()}
-              aria-label="Télécharger le PDF"
-              title="Télécharger le PDF"
-              className="bd-focus flex h-[54px] w-[54px] items-center justify-center rounded-2xl border border-bd-line/15 bg-bd-surface text-bd-ink disabled:opacity-60"
+              className="bd-focus inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 border-bd-violet/30 bg-bd-surface px-3 text-[15px] font-extrabold text-bd-violet-strong transition active:scale-[0.98] disabled:opacity-60"
             >
               {busy === 'download' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-bd-violet/30 border-t-bd-violet" aria-hidden /> : <Download size={19} aria-hidden />}
+              {busy === 'download' ? 'Préparation…' : 'Télécharger'}
+            </button>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void print()}
+              className="bd-focus inline-flex min-h-[54px] items-center justify-center gap-2 rounded-2xl bg-grad-violet-strong px-3 text-[15px] font-extrabold text-white shadow-glow-violet transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === 'print' ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden /> : <Printer size={19} aria-hidden />}
+              {busy === 'print' ? 'Préparation…' : 'Imprimer directement'}
             </button>
           </div>
         </div>
