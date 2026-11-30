@@ -1,0 +1,16 @@
+# Non-secret settings of the API (addresses of the 3 sites, metrics port…).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "bd.fullname" . }}-api-config
+  labels: {{- include "bd.labels" . | nindent 4 }}
+data:
+  PORT: {{ .Values.api.port | quote }}
+  METRICS_PORT: {{ .Values.api.metricsPort | quote }}
+  PUBLIC_SITE_URL: {{ include "bd.url.shop" . | quote }}
+  WEB_URL: {{ include "bd.url.shop" . | quote }}
+  CLIENT_URL: {{ include "bd.url.admin" . | quote }}
+  ADMIN_APP_URL: {{ include "bd.url.admin" . | quote }}
+  {{- range $k, $v := .Values.api.env }}
+  {{ $k }}: {{ $v | toString | quote }}
+  {{- end }}

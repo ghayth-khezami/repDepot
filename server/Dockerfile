@@ -17,6 +17,6 @@ RUN pnpm prisma generate
 COPY . .
 RUN pnpm build
 
-EXPOSE 3000
+EXPOSE 3000 9464
 
 CMD ["node", "dist/main"]

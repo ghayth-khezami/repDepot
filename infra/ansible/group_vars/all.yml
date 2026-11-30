@@ -1,0 +1,22 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Settings of the deployment (no secrets here: see secrets.yml / credentials/).
+# Versions are pinned so that the deployment gives the same result every time.
+# ─────────────────────────────────────────────────────────────────────────────
+k3s_version: v1.31.4+k3s1          # lightweight Kubernetes (includes the Traefik ingress)
+helm_version: v3.16.4
+cert_manager_version: v1.16.2      # HTTPS certificates from Let's Encrypt
+kube_prometheus_stack_version: "66.3.1"   # Prometheus + Grafana + Alertmanager
+
+app_namespace: bebedepot
+monitoring_namespace: monitoring
+app_dir: /opt/bebedepot
+
+# HTTPS with Let's Encrypt (set false to stay in plain HTTP, e.g. if Let's Encrypt is rate-limited)
+tls_enabled: true
+letsencrypt_server: https://acme-v02.api.letsencrypt.org/directory
+
+swap_size_mb: 4096                 # extra memory on disk: building the images needs it on a 4 GB server
+timezone: Africa/Tunis
+
+# Passwords generated once by Ansible and stored in infra/ansible/credentials/ (ignored by git)
+credentials_dir: "{{ playbook_dir }}/credentials"

@@ -1,0 +1,33 @@
+{{- if and .Values.secrets.adminEmail .Values.secrets.adminPassword }}
+# After each install / upgrade: makes sure the backoffice admin account exists (scripts/create-admin.js).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "bd.fullname" . }}-create-admin
+  labels: {{- include "bd.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: {{- include "bd.selector" (dict "ctx" . "component" "create-admin") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        # The API pod applies the migrations: wait until the users table exists.
+        - name: wait-for-api
+          image: {{ include "bd.image" .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["sh", "-c", "until node -e \"fetch('http://{{ include "bd.fullname" . }}-api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"; do echo 'waiting for the API…'; sleep 3; done"]
+      containers:
+        - name: create-admin
+          image: {{ include "bd.image" .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["node", "scripts/create-admin.js"]
+          envFrom:
+            - secretRef: { name: {{ include "bd.fullname" . }}-secrets }
+{{- end }}

@@ -1,0 +1,32 @@
+{{- $a := .Values.admin -}}
+# Backoffice: static files (React build) served by nginx.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bd.fullname" . }}-admin
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $a.replicas }}
+  selector:
+    matchLabels: {{- include "bd.selector" (dict "ctx" . "component" "admin") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "bd.selector" (dict "ctx" . "component" "admin") | nindent 8 }}
+    spec:
+      containers:
+        - name: nginx
+          image: {{ include "bd.image" .Values.images.admin }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: {{ $a.port }} }]
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 30 }
+          resources: {{- toYaml $a.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bd.fullname" . }}-admin
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "bd.selector" (dict "ctx" . "component" "admin") | nindent 4 }}
+  ports: [{ name: http, port: 80, targetPort: http }]

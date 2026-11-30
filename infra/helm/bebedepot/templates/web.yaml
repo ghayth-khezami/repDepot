@@ -1,0 +1,64 @@
+{{- $web := .Values.web -}}
+# Boutique (Next.js). Its server-side pages call the API by its public name (api.<domain>); inside the
+# cluster that name resolves straight to the ingress (Traefik) — see the k3s role (CoreDNS).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bd.fullname" . }}-web
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  {{- if not $web.autoscaling.enabled }}
+  replicas: {{ $web.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "bd.selector" (dict "ctx" . "component" "web") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "bd.selector" (dict "ctx" . "component" "web") | nindent 8 }}
+    spec:
+      containers:
+        - name: web
+          image: {{ include "bd.image" .Values.images.web }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports: [{ name: http, containerPort: {{ $web.port }} }]
+          env:
+            - name: INTERNAL_API_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "bd.fullname" . }}-secrets, key: INTERNAL_API_KEY } }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 40
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 4
+          resources: {{- toYaml $web.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bd.fullname" . }}-web
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "bd.selector" (dict "ctx" . "component" "web") | nindent 4 }}
+  ports: [{ name: http, port: 80, targetPort: http }]
+{{- if $web.autoscaling.enabled }}
+---
+# More boutique pods when the CPU is busy (Kubernetes Horizontal Pod Autoscaler).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "bd.fullname" . }}-web
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "bd.fullname" . }}-web }
+  minReplicas: {{ $web.autoscaling.minReplicas }}
+  maxReplicas: {{ $web.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ $web.autoscaling.targetCPUUtilizationPercentage }} }
+{{- end }}

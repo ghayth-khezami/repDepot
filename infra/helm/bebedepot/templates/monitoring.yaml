@@ -1,0 +1,98 @@
+{{- $prom := .Capabilities.APIVersions.Has "monitoring.coreos.com/v1" -}}
+{{- if and $prom .Values.monitoring.serviceMonitor }}
+# Prometheus reads the API metrics (port « metrics », /metrics) every 30 s.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "bd.fullname" . }}-api
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "bd.selector" (dict "ctx" . "component" "api") | nindent 6 }}
+  endpoints:
+    - { port: metrics, path: /metrics, interval: 30s }
+{{- if and .Values.postgres.enabled .Values.postgres.exporter.enabled }}
+---
+# … and the PostgreSQL metrics (postgres-exporter sidecar).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "bd.fullname" . }}-postgres
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "bd.selector" (dict "ctx" . "component" "postgres") | nindent 6 }}
+  endpoints:
+    - { port: metrics, interval: 30s }
+{{- end }}
+{{- end }}
+{{- if and $prom .Values.monitoring.prometheusRules }}
+---
+# Alerts (visible in Prometheus → Alerts and in Grafana → Alerting).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "bd.fullname" . }}-alerts
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: bebedepot.rules
+      rules:
+        - alert: BebeDepotApiDown
+          expr: up{job="{{ include "bd.fullname" . }}-api"} == 0 or absent(up{job="{{ include "bd.fullname" . }}-api"})
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "L'API Bébé Dépôt ne répond plus"
+            description: "Prometheus n'arrive plus à lire les métriques de l'API depuis 2 minutes."
+        - alert: BebeDepotApiErrors
+          expr: sum(rate(http_requests_total{app="bebedepot-api",status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total{app="bebedepot-api"}[5m])), 0.001) > 0.05
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Plus de 5 % d'erreurs serveur (5xx) sur l'API"
+            description: "{{ "{{" }} $value | humanizePercentage {{ "}}" }} des requêtes échouent depuis 5 minutes."
+        - alert: BebeDepotApiSlow
+          expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{app="bebedepot-api"}[5m])) by (le)) > 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "L'API est lente (95 % des requêtes > 1 s)"
+            description: "Temps de réponse p95 : {{ "{{" }} $value | humanizeDuration {{ "}}" }}."
+        - alert: BebeDepotPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[15m]) > 2
+          labels: { severity: warning }
+          annotations:
+            summary: "Un pod redémarre en boucle ({{ "{{" }} $labels.pod {{ "}}" }})"
+            description: "Plus de 2 redémarrages en 15 minutes : voir « kubectl logs »."
+        {{- if and .Values.postgres.enabled .Values.postgres.exporter.enabled }}
+        - alert: BebeDepotDatabaseDown
+          expr: pg_up{namespace="{{ .Release.Namespace }}"} == 0
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "La base PostgreSQL est injoignable"
+            description: "postgres-exporter ne peut plus se connecter à la base."
+        {{- end }}
+        - alert: BebeDepotDiskAlmostFull
+          expr: kubelet_volume_stats_available_bytes{namespace="{{ .Release.Namespace }}"} / kubelet_volume_stats_capacity_bytes{namespace="{{ .Release.Namespace }}"} < 0.15
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "Disque presque plein ({{ "{{" }} $labels.persistentvolumeclaim {{ "}}" }})"
+            description: "Moins de 15 % d'espace libre."
+{{- end }}
+{{- if .Values.monitoring.grafanaDashboard }}
+---
+# « Bébé Dépôt » dashboard: Grafana's sidecar loads every ConfigMap labelled grafana_dashboard=1.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "bd.fullname" . }}-grafana-dashboard
+  labels:
+    {{- include "bd.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  bebedepot.json: |-
+{{ .Files.Get "files/grafana-dashboard.json" | indent 4 }}
+{{- end }}

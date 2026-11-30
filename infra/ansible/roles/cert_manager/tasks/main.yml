@@ -1,0 +1,29 @@
+# cert-manager asks Let's Encrypt for free HTTPS certificates and renews them automatically.
+- name: Helm repository « jetstack »
+  ansible.builtin.command: helm repo add jetstack https://charts.jetstack.io --force-update
+  environment: { KUBECONFIG: /etc/rancher/k3s/k3s.yaml }
+  changed_when: false
+
+- name: Install / upgrade cert-manager {{ cert_manager_version }}
+  ansible.builtin.command: >
+    helm upgrade --install cert-manager jetstack/cert-manager
+    --namespace cert-manager --create-namespace
+    --version {{ cert_manager_version }}
+    --set crds.enabled=true
+    --wait --timeout 10m
+  environment: { KUBECONFIG: /etc/rancher/k3s/k3s.yaml }
+
+- name: Let's Encrypt issuer definition
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/cluster-issuer.yaml.j2"
+    dest: "{{ app_dir }}/cluster-issuer.yaml"
+    mode: "0644"
+  register: issuer_file
+
+- name: Apply the Let's Encrypt issuer
+  ansible.builtin.command: k3s kubectl apply -f {{ app_dir }}/cluster-issuer.yaml
+  register: issuer_apply
+  changed_when: "'unchanged' not in issuer_apply.stdout"
+  retries: 5
+  delay: 10
+  until: issuer_apply.rc == 0

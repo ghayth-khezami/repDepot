@@ -1,0 +1,34 @@
+# Web addresses → services: shop.<domain>, admin.<domain>, api.<domain> (HTTPS via cert-manager).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "bd.fullname" . }}
+  labels: {{- include "bd.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.tls.enabled }}
+    cert-manager.io/cluster-issuer: {{ .Values.tls.clusterIssuer }}
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingressClassName }}
+  {{- if .Values.tls.enabled }}
+  tls:
+    - secretName: {{ include "bd.fullname" . }}-tls
+      hosts:
+        - {{ include "bd.host.shop" . }}
+        - {{ include "bd.host.admin" . }}
+        - {{ include "bd.host.api" . }}
+  {{- end }}
+  rules:
+    - host: {{ include "bd.host.shop" . }}
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: {{ include "bd.fullname" . }}-web, port: { name: http } } } }
+    - host: {{ include "bd.host.admin" . }}
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: {{ include "bd.fullname" . }}-admin, port: { name: http } } } }
+    - host: {{ include "bd.host.api" . }}
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: {{ include "bd.fullname" . }}-api, port: { name: http } } } }

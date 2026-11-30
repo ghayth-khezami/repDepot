@@ -1,0 +1,58 @@
+# Base system: up to date, a bit more memory (swap), right time zone, basic protection.
+- name: Update the package list and upgrade the system
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: safe
+    cache_valid_time: 3600
+
+- name: Useful packages
+  ansible.builtin.apt:
+    name: [curl, ca-certificates, git, jq, rsync, fail2ban, unattended-upgrades]
+    state: present
+
+- name: Current time zone
+  ansible.builtin.command: timedatectl show -p Timezone --value
+  register: current_tz
+  changed_when: false
+
+- name: Time zone
+  ansible.builtin.command: timedatectl set-timezone {{ timezone }}
+  when: current_tz.stdout != timezone
+
+- name: Swap file (only created once)
+  ansible.builtin.command: >
+    bash -c 'fallocate -l {{ swap_size_mb }}M /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile'
+  args:
+    creates: /swapfile
+
+- name: Swap survives reboots
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    line: "/swapfile none swap sw 0 0"
+
+- name: Use the swap only when memory is really full
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-bebedepot.conf
+    content: |
+      vm.swappiness=10
+      # Kubernetes + Node.js watch many files
+      fs.inotify.max_user_watches=524288
+      fs.inotify.max_user_instances=512
+    mode: "0644"
+  register: sysctl_conf
+
+- name: Apply kernel settings
+  ansible.builtin.command: sysctl --system
+  when: sysctl_conf.changed
+
+- name: fail2ban protects SSH against password guessing
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true
+
+- name: Folder for the deployment files ({{ app_dir }})
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    mode: "0750"

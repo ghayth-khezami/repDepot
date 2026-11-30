@@ -1,0 +1,80 @@
+{{- $api := .Values.api -}}
+{{- $secret := printf "%s-secrets" (include "bd.fullname" .) -}}
+# API (NestJS). Before starting: waits for PostgreSQL, then applies the database migrations.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bd.fullname" . }}-api
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  replicas: {{ $api.replicas }}
+  strategy: { type: Recreate }   # the uploads disk can only be used by one pod at a time
+  selector:
+    matchLabels: {{- include "bd.selector" (dict "ctx" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "bd.selector" (dict "ctx" . "component" "api") | nindent 8 }}
+      annotations:
+        # Restart the pod when settings or secrets change.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.postgres.image }}
+          command: ["sh", "-c", "until pg_isready -h {{ include "bd.postgresHost" . }} -p 5432; do echo 'waiting for postgres…'; sleep 2; done"]
+        - name: migrate
+          image: {{ include "bd.image" .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          command: ["sh", "-c", "npx prisma migrate deploy"]
+          envFrom:
+            - secretRef: { name: {{ $secret }} }
+      containers:
+        - name: api
+          image: {{ include "bd.image" .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          ports:
+            - { name: http, containerPort: {{ $api.port }} }
+            - { name: metrics, containerPort: {{ $api.metricsPort }} }
+          envFrom:
+            - configMapRef: { name: {{ include "bd.fullname" . }}-api-config }
+            - secretRef: { name: {{ $secret }} }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 40
+            periodSeconds: 20
+            failureThreshold: 4
+          resources: {{- toYaml $api.resources | nindent 12 }}
+          volumeMounts:
+            - { name: uploads, mountPath: /app/uploads }
+      volumes:
+        - name: uploads
+          persistentVolumeClaim: { claimName: {{ include "bd.fullname" . }}-uploads }
+---
+# Disk for photos uploaded without Cloudinary (/uploads).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "bd.fullname" . }}-uploads
+  labels: {{- include "bd.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep   # never deleted by « helm uninstall »: photos are kept
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: {{ $api.uploadsStorage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bd.fullname" . }}-api
+  labels:
+    {{- include "bd.labels" . | nindent 4 }}
+    {{- include "bd.selector" (dict "ctx" . "component" "api") | nindent 4 }}
+spec:
+  selector: {{- include "bd.selector" (dict "ctx" . "component" "api") | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+    - { name: metrics, port: {{ $api.metricsPort }}, targetPort: metrics }

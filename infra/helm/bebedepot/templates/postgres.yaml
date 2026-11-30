@@ -1,0 +1,73 @@
+{{- if .Values.postgres.enabled }}
+{{- $pg := .Values.postgres -}}
+# PostgreSQL: one pod with its own disk (PersistentVolumeClaim) — data survives restarts and upgrades.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "bd.postgresHost" . }}
+  labels: {{- include "bd.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "bd.postgresHost" . }}
+  replicas: 1
+  selector:
+    matchLabels: {{- include "bd.selector" (dict "ctx" . "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "bd.selector" (dict "ctx" . "component" "postgres") | nindent 8 }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ $pg.image }}
+          ports: [{ name: postgres, containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: {{ $pg.user | quote }} }
+            - { name: POSTGRES_DB, value: {{ $pg.database | quote }} }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "bd.fullname" . }}-secrets, key: POSTGRES_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U {{ $pg.user }} -d {{ $pg.database }}"] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -U {{ $pg.user }} -d {{ $pg.database }}"] }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources: {{- toYaml $pg.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+        {{- if $pg.exporter.enabled }}
+        - name: exporter
+          image: {{ $pg.exporter.image }}
+          ports: [{ name: metrics, containerPort: 9187 }]
+          env:
+            - name: PGPASS
+              valueFrom: { secretKeyRef: { name: {{ include "bd.fullname" . }}-secrets, key: POSTGRES_PASSWORD } }
+            - name: DATA_SOURCE_NAME
+              value: "postgresql://{{ $pg.user }}:$(PGPASS)@localhost:5432/{{ $pg.database }}?sslmode=disable"
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 64Mi }
+        {{- end }}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: {{ $pg.storage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bd.postgresHost" . }}
+  labels:
+    {{- include "bd.labels" . | nindent 4 }}
+    {{- include "bd.selector" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  selector: {{- include "bd.selector" (dict "ctx" . "component" "postgres") | nindent 4 }}
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+    {{- if $pg.exporter.enabled }}
+    - { name: metrics, port: 9187, targetPort: metrics }
+    {{- end }}
+{{- end }}

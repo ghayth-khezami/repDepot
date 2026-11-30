@@ -12,6 +12,7 @@ import * as fs from "fs";
 import * as express from "express";
 import helmet from "helmet";
 import { runWithAutoPrint } from "./common/pdf";
+import { metricsMiddleware, startMetricsServer } from "./common/metrics";
 import { getCorsOrigins, getJwtSecret, isCorsOriginAllowed } from "./config/security.config";
 
 async function bootstrap() {
@@ -23,6 +24,8 @@ async function bootstrap() {
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 
+  // Prometheus: response time / count of every request (served on METRICS_PORT, see common/metrics.ts).
+  app.use(metricsMiddleware);
   app.use(express.json({ limit: "10mb" }));
   // Any PDF asked with ?print=1 opens the print dialog when opened (« Imprimer » button).
   app.use((req: express.Request, _res: express.Response, next: express.NextFunction) => {
@@ -86,6 +89,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
+  startMetricsServer();
   console.log(`Application is running on: http://localhost:${port}`);
   if (process.env.NODE_ENV !== "production") {
     console.log(`Swagger documentation: http://localhost:${port}/api`);

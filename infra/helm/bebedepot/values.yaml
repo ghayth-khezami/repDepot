@@ -1,0 +1,97 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Bébé Dépôt — default settings of the Helm chart.
+# Ansible generates the real values (domain, secrets, image tags) from
+# infra/ansible/templates/values.yaml.j2 — you normally don't edit this file.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Base domain. With the demo server it is "<ip-with-dashes>.sslip.io", e.g. 20-19-1-7.sslip.io
+# → shop.<domain> (boutique), admin.<domain> (backoffice), api.<domain> (API).
+domain: example.sslip.io
+hosts:
+  shop: ""   # empty = shop.<domain>
+  admin: ""  # empty = admin.<domain>
+  api: ""    # empty = api.<domain>
+
+# HTTPS certificates from Let's Encrypt (cert-manager must be installed — Ansible does it).
+tls:
+  enabled: true
+  clusterIssuer: letsencrypt
+
+# k3s ships the Traefik ingress controller.
+ingressClassName: traefik
+
+# Images are built on the server by Ansible and imported into k3s (no registry needed).
+images:
+  api:   { repository: bebedepot/api,   tag: latest }
+  web:   { repository: bebedepot/web,   tag: latest }
+  admin: { repository: bebedepot/admin, tag: latest }
+  pullPolicy: IfNotPresent
+
+# ── PostgreSQL (database) ──
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  user: depot
+  database: depot
+  storage: 5Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  # Prometheus exporter sidecar (database metrics in Grafana)
+  exporter:
+    enabled: true
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+
+# ── API (NestJS) ──
+api:
+  replicas: 1          # uploads volume is ReadWriteOnce + live websockets: one pod
+  port: 3000
+  metricsPort: 9464
+  uploadsStorage: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 768Mi }
+  # Non-secret settings (ConfigMap). URLs are filled in automatically from the hosts above.
+  env:
+    NODE_ENV: production
+    SHOP_LAT: "36.8086383"
+    SHOP_LNG: "10.076949"
+
+# ── Boutique (Next.js) ──
+web:
+  replicas: 1
+  port: 3001
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }
+  # Horizontal Pod Autoscaler: more boutique pods when CPU is busy (demo of scaling).
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+    targetCPUUtilizationPercentage: 70
+
+# ── Backoffice (static React app served by nginx) ──
+admin:
+  replicas: 1
+  port: 8080
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 64Mi }
+
+# ── Secrets (Ansible fills them from infra/ansible/secrets.yml — never commit real values) ──
+secrets:
+  jwtSecret: ""
+  postgresPassword: ""
+  internalApiKey: ""
+  # Backoffice login created on install (see templates/admin-job.yaml)
+  adminEmail: ""
+  adminPassword: ""
+  # Optional extra secret environment variables for the API (SMTP_PASS, VAPID_PRIVATE_KEY, …)
+  extraEnv: {}
+
+# ── Monitoring (needs the kube-prometheus-stack chart, installed by Ansible) ──
+monitoring:
+  serviceMonitor: true     # Prometheus scrapes the API and PostgreSQL metrics
+  prometheusRules: true    # alerts (API down, many errors, slow responses…)
+  grafanaDashboard: true   # « Bébé Dépôt » dashboard in Grafana

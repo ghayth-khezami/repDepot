@@ -1,0 +1,6 @@
+# Terraform state contains IDs of your Azure resources: keep it out of git.
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log

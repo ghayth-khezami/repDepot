@@ -1,0 +1,62 @@
+# kube-prometheus-stack settings for a single small k3s server.
+grafana:
+  adminPassword: "{{ grafana_password_final }}"
+  defaultDashboardsTimezone: browser
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts: ["grafana.{{ domain }}"]
+{% if tls_enabled %}
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+    tls:
+      - secretName: grafana-tls
+        hosts: ["grafana.{{ domain }}"]
+{% endif %}
+  # Dashboards stored in ConfigMaps labelled grafana_dashboard=1 (in any namespace) are loaded,
+  # e.g. the « Bébé Dépôt — Application » dashboard of our Helm chart.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    # Take every ServiceMonitor / PrometheusRule of the cluster (our app's ones included).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 1200Mi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 10Gi } }
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 96Mi }
+
+# k3s runs these inside its own process: there is nothing separate to scrape (avoids false alerts).
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 64Mi }
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 48Mi }
+    limits: { memory: 128Mi }

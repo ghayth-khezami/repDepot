@@ -1,0 +1,20 @@
+# Prometheus (collects metrics), Grafana (dashboards) and Alertmanager (alerts), in one Helm chart.
+- name: Helm repository « prometheus-community »
+  ansible.builtin.command: helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
+  environment: { KUBECONFIG: /etc/rancher/k3s/k3s.yaml }
+  changed_when: false
+
+- name: Monitoring settings (Grafana address and password, k3s specifics)
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/monitoring-values.yaml.j2"
+    dest: "{{ app_dir }}/monitoring-values.yaml"
+    mode: "0600"
+
+- name: Install / upgrade kube-prometheus-stack {{ kube_prometheus_stack_version }}
+  ansible.builtin.command: >
+    helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack
+    --namespace {{ monitoring_namespace }} --create-namespace
+    --version {{ kube_prometheus_stack_version }}
+    -f {{ app_dir }}/monitoring-values.yaml
+    --wait --timeout 15m
+  environment: { KUBECONFIG: /etc/rancher/k3s/k3s.yaml }

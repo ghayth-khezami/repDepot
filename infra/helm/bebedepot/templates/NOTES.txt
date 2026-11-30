@@ -1,0 +1,16 @@
+Bébé Dépôt est déployé dans le namespace « {{ .Release.Namespace }} ».
+
+  Boutique    : {{ include "bd.url.shop" . }}
+  Backoffice  : {{ include "bd.url.admin" . }}   (compte : {{ .Values.secrets.adminEmail | default "non créé" }})
+  API         : {{ include "bd.url.api" . }}/health
+
+Suivre le démarrage :
+  kubectl get pods -n {{ .Release.Namespace }} -w
+
+Voir les journaux de l'API :
+  kubectl logs -n {{ .Release.Namespace }} deploy/{{ include "bd.fullname" . }}-api -f
+{{- if .Values.tls.enabled }}
+
+Les certificats HTTPS peuvent mettre 1 à 2 minutes à arriver :
+  kubectl get certificate -n {{ .Release.Namespace }}
+{{- end }}

@@ -1,0 +1,114 @@
+# The app: code of the current git commit → 3 images built on the server → Helm chart installed.
+- name: Version of the code (current git commit on your side)
+  ansible.builtin.command: git rev-parse --short HEAD
+  args:
+    chdir: "{{ playbook_dir }}/../.."
+  delegate_to: localhost
+  become: false
+  register: git_sha
+  changed_when: false
+
+- name: Paths and URLs of this version
+  ansible.builtin.set_fact:
+    image_tag: "{{ git_sha.stdout }}"
+    src_dir: "{{ app_dir }}/src/{{ git_sha.stdout }}"
+    scheme: "{{ 'https' if tls_enabled else 'http' }}"
+
+- name: Package the committed code (only what is in git — never your .env files)
+  ansible.builtin.command: >
+    git archive --format=tar.gz -o /tmp/bebedepot-{{ image_tag }}.tar.gz HEAD
+    server web client infra/helm
+  args:
+    chdir: "{{ playbook_dir }}/../.."
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Folder of this version on the server
+  ansible.builtin.file:
+    path: "{{ src_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Send the code to the server
+  ansible.builtin.unarchive:
+    src: "/tmp/bebedepot-{{ image_tag }}.tar.gz"
+    dest: "{{ src_dir }}"
+    creates: "{{ src_dir }}/server/package.json"
+
+# ── Images (built once per git commit) ──
+- name: Which images of this version already exist?
+  ansible.builtin.command: docker image inspect bebedepot/{{ item }}:{{ image_tag }}
+  loop: [api, web, admin]
+  register: existing_images
+  changed_when: false
+  failed_when: false
+
+- name: Build the images (API, boutique, backoffice) — the first time takes ~10 minutes
+  ansible.builtin.command: "{{ item.cmd }}"
+  loop:
+    - name: api
+      cmd: docker build -t bebedepot/api:{{ image_tag }} {{ src_dir }}/server
+    - name: web
+      cmd: >-
+        docker build -t bebedepot/web:{{ image_tag }}
+        --build-arg NEXT_PUBLIC_API_URL={{ scheme }}://api.{{ domain }}
+        --build-arg NEXT_PUBLIC_SITE_URL={{ scheme }}://shop.{{ domain }}
+        {{ src_dir }}/web
+    - name: admin
+      cmd: >-
+        docker build -t bebedepot/admin:{{ image_tag }}
+        --build-arg VITE_API_URL={{ scheme }}://api.{{ domain }}
+        --build-arg VITE_SITE_URL={{ scheme }}://shop.{{ domain }}
+        {{ src_dir }}/client
+  loop_control:
+    label: "{{ item.name }}"
+    index_var: i
+  when: existing_images.results[i].rc != 0
+
+- name: Give the images to Kubernetes (k3s uses containerd, not Docker)
+  ansible.builtin.shell: >
+    set -o pipefail;
+    k3s ctr images ls -q | grep -q "docker.io/bebedepot/{{ item }}:{{ image_tag }}$"
+    || docker save bebedepot/{{ item }}:{{ image_tag }} | k3s ctr images import -
+  args:
+    executable: /bin/bash
+  loop: [api, web, admin]
+  register: imported
+  changed_when: "'unpacking' in imported.stdout"
+
+# ── Helm ──
+- name: Values of the chart (domain, image version, secrets) — readable by root only
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/templates/values.yaml.j2"
+    dest: "{{ app_dir }}/values.yaml"
+    mode: "0600"
+
+- name: Install / upgrade the app with Helm (waits until every pod is ready)
+  ansible.builtin.command: >
+    helm upgrade --install bebedepot {{ src_dir }}/infra/helm/bebedepot
+    --namespace {{ app_namespace }} --create-namespace
+    -f {{ app_dir }}/values.yaml
+    --wait --timeout 15m
+  environment: { KUBECONFIG: /etc/rancher/k3s/k3s.yaml }
+  register: helm_out
+
+- name: Helm says
+  ansible.builtin.debug:
+    msg: "{{ helm_out.stdout_lines | select('match', '^(NAME|STATUS|REVISION|  )') | list }}"
+
+# ── Clean-up: keep the 2 latest versions of the code and images ──
+- name: Old versions of the code
+  ansible.builtin.shell: ls -1dt {{ app_dir }}/src/*/ | tail -n +3
+  register: old_src
+  changed_when: false
+
+- name: Remove old versions of the code
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ old_src.stdout_lines }}"
+
+- name: Remove unused images (Docker and Kubernetes)
+  ansible.builtin.shell: docker image prune -af --filter "until=48h" >/dev/null; k3s crictl rmi --prune >/dev/null 2>&1 || true
+  changed_when: false
