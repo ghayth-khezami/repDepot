@@ -11,6 +11,16 @@ function isLocalApi(url: string) {
   }
 }
 
+/** API origin + its websocket origin, for the Content-Security-Policy (e.g. http://api.localhost ws://api.localhost). */
+function apiOrigins(): string[] {
+  try {
+    const u = new URL(apiUrl);
+    return [u.origin, `${u.protocol === "https:" ? "wss" : "ws"}://${u.host}`];
+  } catch {
+    return [];
+  }
+}
+
 function remotePatterns() {
   const cloudinary = [
     { protocol: "https" as const, hostname: "res.cloudinary.com", pathname: "/**" },
@@ -71,9 +81,11 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https://res.cloudinary.com http://localhost:3000 https:",
+              `img-src 'self' data: blob: https://res.cloudinary.com http://localhost:3000 https: ${apiOrigins().join(" ")}`.trim(),
               "font-src 'self' data:",
-              "connect-src 'self' http://localhost:3000 https:",
+              // The configured API (and its websocket) is always allowed — also when it is plain http,
+              // e.g. http://api.localhost on the local Kubernetes deployment.
+              `connect-src 'self' http://localhost:3000 https: ${apiOrigins().join(" ")}`.trim(),
               "frame-src 'self' https://accounts.google.com https://*.google.com https://maps.googleapis.com https://www.youtube.com https://www.youtube-nocookie.com",
               "object-src 'none'",
               "base-uri 'self'",

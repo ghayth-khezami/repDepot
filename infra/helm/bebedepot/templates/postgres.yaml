@@ -30,10 +30,14 @@ spec:
           readinessProbe:
             exec: { command: ["sh", "-c", "pg_isready -U {{ $pg.user }} -d {{ $pg.database }}"] }
             periodSeconds: 10
+            timeoutSeconds: 5
+          # Tolerant on a busy PC: restart only after ~3 minutes without an answer.
           livenessProbe:
             exec: { command: ["sh", "-c", "pg_isready -U {{ $pg.user }} -d {{ $pg.database }}"] }
             initialDelaySeconds: 30
-            periodSeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
           resources: {{- toYaml $pg.resources | nindent 12 }}
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql/data }

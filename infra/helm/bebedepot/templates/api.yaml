@@ -42,11 +42,13 @@ spec:
           readinessProbe:
             httpGet: { path: /health, port: http }
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: { path: /health, port: http }
             initialDelaySeconds: 40
             periodSeconds: 20
-            failureThreshold: 4
+            timeoutSeconds: 10
+            failureThreshold: 6
           resources: {{- toYaml $api.resources | nindent 12 }}
           volumeMounts:
             - { name: uploads, mountPath: /app/uploads }

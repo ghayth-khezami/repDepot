@@ -1,5 +1,4 @@
-# Copy to terraform.tfvars and adapt (terraform.tfvars is ignored by git).
-location         = "francecentral"
-vm_size          = "Standard_B2s"
-# Your own public IP (https://ifconfig.me) followed by /32 is safer than "*".
-ssh_allowed_cidr = "*"
+# Optional: copy to terraform.tfvars (ignored by git) to change the defaults.
+# admin_email    = "eya@bebedepot.tn"
+# admin_password = "a-password-you-choose"
+# api_extra_env  = { KHEZAMI_PHONE = "55 863 578" }

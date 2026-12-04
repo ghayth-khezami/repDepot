@@ -1,4 +1,4 @@
-# Terraform state contains IDs of your Azure resources: keep it out of git.
+# The state contains the generated passwords: never commit it.
 .terraform/
 *.tfstate
 *.tfstate.*

@@ -1,6 +1,6 @@
 {{- $web := .Values.web -}}
-# Boutique (Next.js). Its server-side pages call the API by its public name (api.<domain>); inside the
-# cluster that name resolves straight to the ingress (Traefik) — see the k3s role (CoreDNS).
+# Boutique (Next.js). Its server-side pages call the API by its public name (api.<domain>); inside
+# the pod that name is pointed at the ingress (hostAliases, filled in by Terraform).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,6 +16,9 @@ spec:
     metadata:
       labels: {{- include "bd.selector" (dict "ctx" . "component" "web") | nindent 8 }}
     spec:
+      {{- with $web.hostAliases }}
+      hostAliases: {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: web
           image: {{ include "bd.image" .Values.images.web }}

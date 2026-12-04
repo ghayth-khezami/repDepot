@@ -1,56 +1,60 @@
-variable "subscription_id" {
-  description = "Azure subscription ID (empty = use ARM_SUBSCRIPTION_ID / the Cloud Shell account)"
+variable "kubeconfig_path" {
+  description = "kubectl configuration file (Docker Desktop writes it here)"
+  type        = string
+  default     = "~/.kube/config"
+}
+
+variable "kube_context" {
+  description = "Kubernetes cluster to use: Docker Desktop's local cluster"
+  type        = string
+  default     = "docker-desktop"
+}
+
+variable "image_tag" {
+  description = "Tag of the 3 app images built by deploy.ps1 (git commit)"
+  type        = string
+}
+
+variable "domain" {
+  description = "Base domain: shop.<domain>, admin.<domain>, api.<domain>, grafana.<domain>"
+  type        = string
+  default     = "localhost"
+}
+
+variable "admin_email" {
+  description = "Backoffice login created in the new database"
+  type        = string
+  default     = "eya@bebedepot.tn"
+}
+
+variable "admin_password" {
+  description = "Backoffice password (empty = generated, see « terraform output -raw admin_password »)"
   type        = string
   default     = ""
+  sensitive   = true
 }
 
-variable "project" {
-  description = "Prefix of every Azure resource name"
+variable "grafana_admin_password" {
+  description = "Grafana password for user admin (empty = generated)"
   type        = string
-  default     = "bebedepot"
+  default     = ""
+  sensitive   = true
 }
 
-variable "location" {
-  description = "Azure region. Azure for Students only allows some regions: if you get a policy error, try westeurope, northeurope, swedencentral, germanywestcentral…"
-  type        = string
-  default     = "francecentral"
+variable "api_extra_env" {
+  description = "Optional extra secret settings for the API (same names as server/.env), e.g. { KHEZAMI_PHONE = \"55 863 578\" }"
+  type        = map(string)
+  default     = {}
+  sensitive   = true
 }
 
-variable "vm_size" {
-  description = "Server size: 2 vCPU / 4 GB RAM is the minimum for k3s + the app + Prometheus/Grafana"
-  type        = string
-  default     = "Standard_B2s"
-}
-
-variable "admin_username" {
-  description = "Linux user created on the server (used by SSH and Ansible)"
-  type        = string
-  default     = "azureuser"
-}
-
-variable "ssh_public_key_path" {
-  description = "Your SSH public key (create it with: ssh-keygen -t ed25519)"
-  type        = string
-  default     = "~/.ssh/id_ed25519.pub"
-}
-
-variable "ssh_allowed_cidr" {
-  description = "Who may connect with SSH (port 22). Safest: your own IP, e.g. \"41.226.10.20/32\". \"*\" = anyone (key still required)"
-  type        = string
-  default     = "*"
-}
-
-variable "os_disk_size_gb" {
-  description = "System disk size (images + database + Prometheus data)"
-  type        = number
-  default     = 64
-}
-
-variable "tags" {
-  description = "Tags added to every resource"
+# Pinned versions: the same deployment every time.
+variable "chart_versions" {
+  description = "Versions of the community Helm charts"
   type        = map(string)
   default = {
-    project = "bebedepot"
-    purpose = "devops-school-project"
+    traefik               = "33.2.1"
+    metrics_server        = "3.12.2"
+    kube_prometheus_stack = "66.3.1"
   }
 }

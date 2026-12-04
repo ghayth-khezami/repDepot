@@ -1,20 +1,31 @@
 terraform {
   required_version = ">= 1.6"
   required_providers {
-    azurerm = {
-      source  = "hashicorp/azurerm"
-      version = "~> 4.14"
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.17"
     }
-    local = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.35"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
     }
   }
 }
 
-# Login: in Azure Cloud Shell you are already logged in. Elsewhere: « az login ».
-# The subscription is taken from ARM_SUBSCRIPTION_ID or from var.subscription_id.
-provider "azurerm" {
-  features {}
-  subscription_id = var.subscription_id != "" ? var.subscription_id : null
+# Everything is installed into the local Kubernetes cluster of Docker Desktop
+# (kubectl context « docker-desktop »).
+provider "kubernetes" {
+  config_path    = var.kubeconfig_path
+  config_context = var.kube_context
+}
+
+provider "helm" {
+  kubernetes {
+    config_path    = var.kubeconfig_path
+    config_context = var.kube_context
+  }
 }

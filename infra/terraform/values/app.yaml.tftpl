@@ -1,0 +1,20 @@
+# Values of the « bebedepot » chart for the local cluster (secrets are passed separately).
+domain: "${domain}"
+tls:
+  enabled: false
+ingressClassName: traefik
+
+images:
+  api:   { repository: bebedepot/api,   tag: "${image_tag}" }
+  web:   { repository: bebedepot/web,   tag: "${image_tag}" }
+  admin: { repository: bebedepot/admin, tag: "${image_tag}" }
+  pullPolicy: Never   # built by deploy.ps1 with Docker Desktop: never downloaded
+
+web:
+  hostAliases:
+    - ip: "${traefik_ip}"
+      hostnames: ["api.${domain}", "shop.${domain}", "admin.${domain}"]
+
+api:
+  env:
+    NODE_ENV: production

@@ -1,19 +1,26 @@
-output "public_ip" {
-  description = "Public IP address of the server"
-  value       = azurerm_public_ip.ip.ip_address
-}
-
-output "ssh" {
-  description = "Command to connect to the server"
-  value       = "ssh ${var.admin_username}@${azurerm_public_ip.ip.ip_address}"
-}
-
 output "urls" {
-  description = "Addresses of the app once Ansible has deployed it"
+  description = "Open these in your browser"
   value = {
-    boutique   = "https://shop.${local.domain}"
-    backoffice = "https://admin.${local.domain}"
-    api        = "https://api.${local.domain}/health"
-    grafana    = "https://grafana.${local.domain}"
+    boutique   = "http://shop.${var.domain}"
+    backoffice = "http://admin.${var.domain}"
+    api        = "http://api.${var.domain}/health"
+    grafana    = "http://grafana.${var.domain}"
   }
+}
+
+output "admin_email" {
+  description = "Backoffice login"
+  value       = var.admin_email
+}
+
+output "admin_password" {
+  description = "Backoffice password — show it with: terraform output -raw admin_password"
+  value       = local.admin_password
+  sensitive   = true
+}
+
+output "grafana_password" {
+  description = "Grafana password (user admin) — show it with: terraform output -raw grafana_password"
+  value       = local.grafana_password
+  sensitive   = true
 }

@@ -1,20 +1,11 @@
-# kube-prometheus-stack settings for a single small k3s server.
+# kube-prometheus-stack on Docker Desktop (a single, small local node).
 grafana:
-  adminPassword: "{{ grafana_password_final }}"
   defaultDashboardsTimezone: browser
   ingress:
     enabled: true
     ingressClassName: traefik
-    hosts: ["grafana.{{ domain }}"]
-{% if tls_enabled %}
-    annotations:
-      cert-manager.io/cluster-issuer: letsencrypt
-    tls:
-      - secretName: grafana-tls
-        hosts: ["grafana.{{ domain }}"]
-{% endif %}
-  # Dashboards stored in ConfigMaps labelled grafana_dashboard=1 (in any namespace) are loaded,
-  # e.g. the « Bébé Dépôt — Application » dashboard of our Helm chart.
+    hosts: ["${grafana_host}"]
+  # Every ConfigMap labelled grafana_dashboard=1 becomes a dashboard (our app's included).
   sidecar:
     dashboards:
       enabled: true
@@ -26,19 +17,19 @@ grafana:
 
 prometheus:
   prometheusSpec:
-    retention: 7d
-    # Take every ServiceMonitor / PrometheusRule of the cluster (our app's ones included).
+    retention: 3d
+    # Read every ServiceMonitor / PrometheusRule of the cluster (our app's ones included).
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
     resources:
-      requests: { cpu: 100m, memory: 400Mi }
-      limits: { memory: 1200Mi }
+      requests: { cpu: 100m, memory: 300Mi }
+      limits: { memory: 1Gi }
     storageSpec:
       volumeClaimTemplate:
         spec:
           accessModes: [ReadWriteOnce]
-          resources: { requests: { storage: 10Gi } }
+          resources: { requests: { storage: 3Gi } }
 
 alertmanager:
   alertmanagerSpec:
@@ -46,16 +37,19 @@ alertmanager:
       requests: { cpu: 10m, memory: 32Mi }
       limits: { memory: 96Mi }
 
-# k3s runs these inside its own process: there is nothing separate to scrape (avoids false alerts).
+# Docker Desktop's control plane is not reachable for scraping: avoid false « down » alerts.
 kubeEtcd: { enabled: false }
 kubeControllerManager: { enabled: false }
 kubeScheduler: { enabled: false }
 kubeProxy: { enabled: false }
 
 prometheus-node-exporter:
+  # Docker Desktop cannot share the host root filesystem with node-exporter.
+  hostRootFsMount: { enabled: false }
   resources:
     requests: { cpu: 10m, memory: 24Mi }
     limits: { memory: 64Mi }
+
 kube-state-metrics:
   resources:
     requests: { cpu: 10m, memory: 48Mi }
