@@ -44,6 +44,14 @@
   --bd-glow-pink: 0 8px 24px rgba(236, 72, 153, 0.35);
   --bd-glow-violet: 0 8px 24px rgba(124, 58, 237, 0.3);
   --bd-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Liquid glass */
+  --bd-glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%);
+  --bd-glass-border: rgba(255, 255, 255, 0.85);
+  --bd-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(76, 29, 149, 0.04), 0 14px 38px rgba(76, 29, 149, 0.09);
+  --bd-glass-blur: blur(22px) saturate(180%);
+  --bd-active-grad: linear-gradient(150deg, #7C3AED 0%, #9333EA 55%, #A855F7 100%);
+  --bd-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 26px rgba(124, 58, 237, 0.42);
 }
 
 html.dark {
@@ -62,6 +70,9 @@ html.dark {
   --bd-danger: 252 165 165;
   --bd-danger-bg: 76 20 20;
   --bd-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --bd-glass-bg: linear-gradient(145deg, rgba(46, 36, 84, 0.72) 0%, rgba(28, 22, 50, 0.55) 100%);
+  --bd-glass-border: rgba(255, 255, 255, 0.09);
+  --bd-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 14px 38px rgba(0, 0, 0, 0.4);
 }
 
 * {
@@ -92,7 +103,30 @@ html.dark body {
 @layer components {
   /* Shared primitives for the new UI kit (src/components/ui). */
   .bd-card {
-    @apply rounded-card border border-bd-line/[0.08] bg-bd-surface shadow-card;
+    @apply rounded-card border bg-bd-surface shadow-card;
+  }
+  /* Liquid glass: translucent, blurred, bright top edge. */
+  .bd-glass,
+  .bd-card,
+  .bg-bd-surface.shadow-card {
+    background: var(--bd-glass-bg);
+    border-color: var(--bd-glass-border);
+    box-shadow: var(--bd-glass-shadow);
+    -webkit-backdrop-filter: var(--bd-glass-blur);
+    backdrop-filter: var(--bd-glass-blur);
+  }
+  /* Menus / popovers above content: same glass, more opaque so the text behind never shows. */
+  .bd-glass-strong {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(250, 246, 255, 0.88));
+  }
+  html.dark .bd-glass-strong {
+    background: linear-gradient(145deg, rgba(46, 36, 84, 0.96), rgba(28, 22, 50, 0.92));
+  }
+  /* Selected (nav, tabs): purple, light text + icon. */
+  .bd-active {
+    background: var(--bd-active-grad);
+    color: #fff;
+    box-shadow: var(--bd-active-shadow);
   }
   .bd-input {
     @apply min-h-[44px] w-full rounded-2xl border border-bd-line/15 bg-bd-surface px-4 text-[15px] font-semibold text-bd-ink placeholder:font-semibold placeholder:text-bd-muted/80 transition focus:border-bd-pink focus:outline-none focus:ring-4 focus:ring-bd-pink/15;

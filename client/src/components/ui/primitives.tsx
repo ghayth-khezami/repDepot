@@ -384,9 +384,11 @@ export function EmptyState({ icon: Icon, title, children, action }: { icon: Luci
 export function Blobs({ className }: { className?: string }) {
   return (
     <div aria-hidden className={cn('pointer-events-none absolute inset-0 -z-10 overflow-hidden', className)}>
-      <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#E9DDFB] opacity-70 blur-3xl dark:opacity-20" />
-      <div className="absolute right-[-6rem] top-24 h-96 w-96 rounded-full bg-[#FCE7F3] opacity-80 blur-3xl dark:opacity-15" />
-      <div className="absolute bottom-[-8rem] left-1/3 h-80 w-80 rounded-full bg-[#E9DDFB] opacity-60 blur-3xl dark:opacity-15" />
+      {/* Soft colour behind the liquid-glass surfaces (they blur what is under them). */}
+      <div className="absolute -left-24 -top-24 h-[28rem] w-[28rem] rounded-full bg-[#DDD0FB] opacity-80 blur-3xl dark:bg-[#5B21B6] dark:opacity-25" />
+      <div className="absolute right-[-8rem] top-10 h-[30rem] w-[30rem] rounded-full bg-[#FBD5EA] opacity-70 blur-3xl dark:bg-[#9D174D] dark:opacity-20" />
+      <div className="absolute bottom-[-10rem] left-1/4 h-[26rem] w-[26rem] rounded-full bg-[#D6E4FF] opacity-70 blur-3xl dark:bg-[#1E3A8A] dark:opacity-25" />
+      <div className="absolute bottom-10 right-1/4 h-72 w-72 rounded-full bg-[#E9DDFB] opacity-60 blur-3xl dark:opacity-15" />
     </div>
   );
 }

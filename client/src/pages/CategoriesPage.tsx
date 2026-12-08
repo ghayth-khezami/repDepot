@@ -140,7 +140,7 @@ const CategoriesPage = () => {
     <div className="category-admin space-y-4">
       <div className="bd-ui">
         <PageHeader eyebrow="Catalogue" title="Catégories" subtitle="Rayons, sous-catégories et familles" />
-        <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/90 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur">
+        <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
           <SegmentedFilter<'categories' | 'subcategories' | 'subsubcategories'>
             label="Niveau"
             value={tab}

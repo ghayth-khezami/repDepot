@@ -148,7 +148,7 @@ export default function CommandsList({ onOpen, onAdd, headerExtra }: { onOpen: (
   return (
     <div className="bd-ui w-full pb-24">
       <PageHeader eyebrow="Ventes" title="Commandes" subtitle="Web, boutique et livraisons" actions={headerExtra} />
-      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/90 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur">
+      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
         <div className="flex items-center gap-3">
           <SearchBar value={q} onChange={setQ} placeholder="Client, téléphone, article, adresse ou N°" className="flex-1" />
           <button type="button" onClick={onAdd} className="bd-focus hidden min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink md:inline-flex">

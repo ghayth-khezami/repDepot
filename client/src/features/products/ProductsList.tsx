@@ -176,7 +176,7 @@ export default function ProductsList({
     <div className="bd-ui w-full pb-24">
       <PageHeader eyebrow="Catalogue" title="Produits" subtitle="Achats et articles déposés (D-…)" onMore={() => openPicker('actions')} />
 
-      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/90 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur">
+      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
         <div className="flex items-center gap-3">
           <SearchBar value={q} onChange={setQ} placeholder="Nom, réf., déposant ou téléphone…" className="flex-1" />
           <button

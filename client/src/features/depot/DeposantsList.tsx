@@ -75,7 +75,7 @@ export default function DeposantsList({ onPick, onNew, onDictate }: { onPick: (d
       {suiviId ? <DeposantSuivi id={suiviId} onClose={() => setSuiviId(null)} /> : null}
       <PageHeader eyebrow="Dépôt-vente" title="Déposants" onDictate={onDictate} />
 
-      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/90 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur">
+      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
         <SearchBar value={q} onChange={setQ} placeholder="Nom, téléphone, email ou RIB" />
         <SegmentedFilter<Seg>
           label="Filtrer les déposants"

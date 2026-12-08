@@ -29,7 +29,7 @@ function MobileTabBar() {
   return (
     <nav
       aria-label="Navigation rapide"
-      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 items-end rounded-[28px] border border-bd-line/10 bg-bd-surface/90 px-1.5 pb-1.5 pt-1 shadow-[0_12px_40px_rgba(76,29,149,0.18)] backdrop-blur-xl md:hidden"
+      className="bd-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 items-end rounded-[28px] border px-1.5 pb-1.5 pt-1 md:hidden"
     >
       {mobileNav.map((item) => {
         const Icon = item.icon;
@@ -44,7 +44,7 @@ function MobileTabBar() {
             >
               <span
                 className={cn(
-                  'flex h-14 w-14 items-center justify-center rounded-full bg-grad-pink-strong text-white shadow-glow-pink ring-4 ring-bd-surface transition active:scale-95',
+                  'bd-active flex h-14 w-14 items-center justify-center rounded-full ring-4 ring-white/70 transition active:scale-95 dark:ring-white/10',
                   active && 'scale-105',
                 )}
               >
@@ -61,7 +61,7 @@ function MobileTabBar() {
             aria-current={active ? 'page' : undefined}
             className={cn(
               'bd-focus flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-extrabold transition',
-              active ? 'bg-bd-blush text-bd-pink-strong' : 'text-bd-muted',
+              active ? 'bd-active' : 'text-bd-muted',
             )}
           >
             <Icon size={22} strokeWidth={2} aria-hidden />
@@ -78,7 +78,7 @@ const Layout = ({ children }: LayoutProps) => {
   const { pathname } = useLocation();
 
   return (
-    <div className="relative isolate flex h-[100dvh] bg-bd-bg">
+    <div className="relative isolate flex h-[100dvh] bg-bd-bg md:gap-2">
       <Blobs />
       <Sidebar />
       <main className="relative flex flex-1 flex-col overflow-hidden">
@@ -90,7 +90,7 @@ const Layout = ({ children }: LayoutProps) => {
         </div>
         <div className="bo-page flex-1 overflow-y-auto pt-16 md:pt-0">
           {/* Desktop: slim bar under the fixed buttons */}
-          <div aria-hidden className="sticky top-0 z-30 hidden h-16 bg-bd-bg/80 backdrop-blur md:block" />
+          <div aria-hidden className="sticky top-0 z-30 hidden h-16 bg-gradient-to-b from-bd-bg/70 to-transparent backdrop-blur-[6px] md:block" />
           <div key={pathname} className="bd-anim-page p-4 pb-32 md:px-8 md:pb-8 md:pt-0">{children}</div>
         </div>
         <AutoFieldMic />
