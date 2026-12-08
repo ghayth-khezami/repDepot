@@ -30,6 +30,8 @@ export interface CreateCommandDto {
   status?: CommandStatus;
   dateLivraison?: string;
   adresseLivraison: string;
+  /** Order / sale date (YYYY-MM-DD), not only today. */
+  date?: string;
 }
 
 export interface UpdateCommandDto {
@@ -64,12 +66,12 @@ export const commandApi = baseApi.injectEndpoints({
         method: 'POST',
         body: data,
       }),
-      invalidatesTags: ['Command'],
+      invalidatesTags: ['Command', 'Product', 'CoClient'],
     }),
     /** In-shop sale: "Client sur place", shop address, delivered at once. */
     createSurPlaceCommand: builder.mutation<Command, { productIds: string[]; date?: string }>({
       query: (body) => ({ url: '/commands/sur-place', method: 'POST', body }),
-      invalidatesTags: ['Command', 'Product'],
+      invalidatesTags: ['Command', 'Product', 'CoClient'],
     }),
     updateCommand: builder.mutation<Command, { id: string; data: UpdateCommandDto }>({
       query: ({ id, data }) => ({

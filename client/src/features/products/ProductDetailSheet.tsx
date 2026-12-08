@@ -6,13 +6,14 @@ import PhotoCarousel from '../../components/PhotoCarousel';
 import OrderBadge from './OrderBadge';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { CalendarCheck, Camera, ChevronLeft, MoreHorizontal, Package, Pencil, Printer, Barcode, ShoppingCart, Trash2, Truck, Instagram } from 'lucide-react';
+import { Camera, ChevronLeft, MoreHorizontal, Package, Pencil, Printer, Barcode, ShoppingCart, Trash2, Truck, Instagram } from 'lucide-react';
 import { useGetProductQuery } from '../../store/api/productApi';
 import { uploadUrl } from '../../lib/apiBase';
 import { formatTnd, splitCommission, toMillimes } from '../../lib/money';
 import { cn } from '../../lib/cn';
 import { BottomSheet, SheetAction, Skeleton, StickyActionBar } from '../../components/ui';
 import StageControl, { stageFrom } from './StageControl';
+import SoldDateEditor from './SoldDateEditor';
 import DeposantSuivi from '../depot/DeposantSuivi';
 import type { Product } from '../../types';
 
@@ -138,9 +139,7 @@ export default function ProductDetailSheet({
                   <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!p.orders?.length} size="sm" />
                   <OrderBadge status={p.orders?.[0]?.command.status} />
                   {p.soldAt && p.status === 'VENDU' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-bd-success-bg px-2.5 py-1 text-xs font-extrabold text-bd-success">
-                      <CalendarCheck size={13} aria-hidden /> Vendu le {d(p.soldAt)}
-                    </span>
+                    <SoldDateEditor productId={p.id} soldAt={p.soldAt} format="long" className="bg-bd-success-bg px-2.5 py-1 text-xs" />
                   ) : null}
                 </div>
                 <h2 className="mt-2 text-[22px] font-extrabold leading-tight text-bd-ink">{p.productName}</h2>
@@ -190,7 +189,11 @@ export default function ProductDetailSheet({
                     </InfoRow>
                   ) : null}
                   <InfoRow label="Ajouté le">{d(p.createdAt)}</InfoRow>
-                  {p.soldAt && p.status === 'VENDU' ? <InfoRow label="Vendu le">{d(p.soldAt)}</InfoRow> : null}
+                  {p.soldAt && p.status === 'VENDU' ? (
+                    <InfoRow label="Vendu le">
+                      <SoldDateEditor productId={p.id} soldAt={p.soldAt} prefix="" format="long" className="text-sm" />
+                    </InfoRow>
+                  ) : null}
                   {p.paidAt && p.status === 'VENDU' ? <InfoRow label="Payé le">{d(p.paidAt)}</InfoRow> : null}
                   {more ? extraRows.map((r) => <InfoRow key={r.label} label={r.label}>{r.value}</InfoRow>) : null}
                 </div>

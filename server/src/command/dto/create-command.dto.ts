@@ -89,6 +89,11 @@ export class CreateCommandDto {
   @IsEnum(CommandStatus)
   status?: CommandStatus;
 
+  @ApiPropertyOptional({ description: "Date de la commande / de la vente (défaut : maintenant)", example: "2026-12-05" })
+  @IsOptional()
+  @IsDateString({}, { message: "Date de commande invalide." })
+  date?: string;
+
   @ApiPropertyOptional({
     description: "Delivery date",
     example: "2026-01-20T10:00:00Z",

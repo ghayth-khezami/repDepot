@@ -42,6 +42,8 @@ const CommandsPage = () => {
   const [selectedClient, setSelectedClient] = useState<string>('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryDate, setDeliveryDate] = useState<Date | null>(null);
+  /** Date of the order / sale (default today; from the "Vendu" popup it is the chosen sale date). */
+  const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [statusDate, setStatusDate] = useState<Date | null>(null);
   const [newStatus, setNewStatus] = useState<CommandStatus>('NOT_DELIVERED');
 
@@ -76,8 +78,11 @@ const CommandsPage = () => {
   }, [openId]);
 
   useEffect(() => {
-    const productId = new URLSearchParams(window.location.search).get('productId');
+    const search = new URLSearchParams(window.location.search);
+    const productId = search.get('productId');
     if (!productId) return;
+    const chosenDate = search.get('date');
+    setOrderDate(chosenDate && /^\d{4}-\d{2}-\d{2}$/.test(chosenDate) ? chosenDate : new Date().toISOString().slice(0, 10));
     void getProduct(productId).unwrap().then((product) => {
       setAllProducts((previous) => previous.some((item) => item.id === product.id) ? previous : [product, ...previous]);
       setIsEditMode(false);
@@ -115,6 +120,7 @@ const CommandsPage = () => {
     setSelectedClient('');
     setDeliveryAddress('');
     setDeliveryDate(null);
+    setOrderDate(new Date().toISOString().slice(0, 10));
     setIsModalOpen(true);
   };
 
@@ -204,6 +210,7 @@ const CommandsPage = () => {
       adresseLivraison: deliveryAddress,
       dateLivraison: deliveryDate ? deliveryDate.toISOString() : undefined,
       status: 'NOT_DELIVERED',
+      date: orderDate || undefined,
     };
 
     try {
@@ -501,6 +508,22 @@ const CommandsPage = () => {
               />
             </div>
           </div>
+
+          {!isEditMode ? (
+            <div>
+              <label htmlFor="order-date" className="block text-sm font-medium text-gray-700 mb-1">Date de la commande</label>
+              <input
+                id="order-date"
+                type="date"
+                data-dictation="off"
+                value={orderDate}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => setOrderDate(e.target.value)}
+                className="bd-input"
+              />
+              <p className="mt-1 text-xs text-gray-500">Date de la vente des articles (aujourd'hui par défaut).</p>
+            </div>
+          ) : null}
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Date de livraison</label>

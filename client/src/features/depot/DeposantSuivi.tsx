@@ -18,6 +18,7 @@ import { cn } from '../../lib/cn';
 import { BottomSheet, Button, EmptyState, Skeleton, StickyActionBar } from '../../components/ui';
 import { useConfirmDialog } from '../../components/ConfirmDialog';
 import StageControl from '../products/StageControl';
+import SoldDateEditor from '../products/SoldDateEditor';
 import LabelPrintSheet, { contractLabelTarget, type LabelTarget } from '../products/LabelPrintSheet';
 import { civility, greeting, salutation } from '../../lib/civility';
 
@@ -28,13 +29,13 @@ const fmtPhone = (p: string) => p.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3')
 const shortDate = (x: string) => new Date(x).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 const fullDate = (x: string) => new Date(x).toLocaleDateString('fr-FR');
 
-/** "Vendu le 08/12/2026 · payé le 10/12/2026" for a sold / paid article. */
-function SoldLine({ p }: { p: { stage: string; soldAt: string | null; paidAt?: string | null } }) {
+/** "Vendu le 08/12/2026 ✎ · payé le 10/12/2026" for a sold / paid article (tap the date to change it). */
+function SoldLine({ p }: { p: { id: string; stage: string; soldAt: string | null; paidAt?: string | null } }) {
   if ((p.stage !== 'VENDU' && p.stage !== 'PAYE') || !p.soldAt) return null;
   return (
-    <span className="block text-xs font-extrabold text-bd-success">
-      Vendu le {fullDate(p.soldAt)}
-      {p.stage === 'PAYE' && p.paidAt ? ` · payé le ${fullDate(p.paidAt)}` : ''}
+    <span className="flex flex-wrap items-center gap-x-1 text-xs font-extrabold text-bd-success">
+      <SoldDateEditor productId={p.id} soldAt={p.soldAt} />
+      {p.stage === 'PAYE' && p.paidAt ? <span>· payé le {fullDate(p.paidAt)}</span> : null}
     </span>
   );
 }

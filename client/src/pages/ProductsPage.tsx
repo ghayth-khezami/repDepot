@@ -47,6 +47,8 @@ const ProductsPage = () => {
   const [photos, setPhotos] = useState<(string | File)[]>([]); // Can be base64 previews or File objects
   const [existingPhotos, setExistingPhotos] = useState<any[]>([]); // Photos from server
   const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]); // deleted on save
+  const [loadingPhotos, setLoadingPhotos] = useState(false); // existing photos being fetched (edit)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null); // 0–100 while sending new photos
   const [depotPercentage, setDepotPercentage] = useState<number>(0);
   const [surcharge, setSurcharge] = useState<number>(0);
   const [isDepot, setIsDepot] = useState(false);
@@ -161,6 +163,8 @@ const ProductsPage = () => {
     setSelectedProduct(null);
     setPhotos([]);
     setExistingPhotos([]);
+    setRemovedPhotoIds([]);
+    setLoadingPhotos(false);
     setDepotPercentage(0);
     setSurcharge(0);
     setIsDepot(false);
@@ -273,10 +277,13 @@ const ProductsPage = () => {
     setSelectedSubSubCategory3Ids(product.subSubCategory3Id ? [product.subSubCategory3Id] : []);
     setSelectedCoClientId(product.coclientId || '');
     setPhotos([]);
+    setExistingPhotos([]);
+    setRemovedPhotoIds([]);
     setIsModalOpen(true);
     
     // Load existing photos for this product
     if (product.id) {
+      setLoadingPhotos(true);
       try {
         const token = localStorage.getItem('token');
             const response = await fetch(`${apiBaseUrl}/product-photos/product/${product.id}`, {
@@ -288,6 +295,8 @@ const ProductsPage = () => {
         }
       } catch (error) {
         console.error('Error loading photos:', error);
+      } finally {
+        setLoadingPhotos(false);
       }
     }
   };
@@ -320,7 +329,7 @@ const ProductsPage = () => {
     });
   };
 
-  const [compressing, setCompressing] = useState(false);
+  const [compressing, setCompressing] = useState(0); // number of photos being compressed
   const addPhotos = async (files: File[]) => {
     const room = MAX_PHOTOS - existingPhotos.length - photos.length;
     if (room <= 0) {
@@ -328,13 +337,14 @@ const ProductsPage = () => {
       return;
     }
     if (files.length > room) showToast(`Seulement ${room} photo${room > 1 ? 's' : ''} ajoutée${room > 1 ? 's' : ''} (maximum ${MAX_PHOTOS})`, 'info');
-    setCompressing(true);
+    const batch = files.slice(0, room);
+    setCompressing(batch.length);
     try {
       const { compressImagesForUpload } = await import('../lib/compressImage');
-      const compressed = await compressImagesForUpload(files.slice(0, room));
+      const compressed = await compressImagesForUpload(batch);
       setPhotos((prev) => [...prev, ...compressed].slice(0, MAX_PHOTOS - existingPhotos.length));
     } finally {
-      setCompressing(false);
+      setCompressing(0);
     }
   };
 
@@ -350,7 +360,7 @@ const ProductsPage = () => {
   const newPhotoUrls = useFileUrls(photos);
   const photoSlots: PhotoSlot[] = [
     ...existingPhotos.map((p) => ({ key: p.id as string, src: uploadUrl(p.photoDoc) })),
-    ...newPhotoUrls.map((src, i) => ({ key: `new-${i}`, src })),
+    ...newPhotoUrls.map((src, i) => ({ key: `new-${i}`, src, isNew: true })),
   ];
 
   const calculateEarnings = (prixVente: number, prixAchat: number, percentage: number) => {
@@ -433,18 +443,9 @@ const ProductsPage = () => {
         photos
           .filter((photo): photo is File => photo instanceof File)
           .forEach((file) => createFormData.append('photos', file));
-        const createResponse = await fetch(`${apiBaseUrl}/products/with-photos`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: createFormData,
-        });
-        if (!createResponse.ok) {
-          const body = await createResponse.json().catch(() => null);
-          throw { data: body };
-        }
-        const result = await createResponse.json();
+        const createResponse = await sendWithProgress(`${apiBaseUrl}/products/with-photos`, createFormData, token, photos.length ? setUploadProgress : undefined);
+        if (!createResponse.ok) throw { data: createResponse.body };
+        const result = createResponse.body as { id: string };
         productId = result.id;
         showToast('Produit créé avec succès', 'success');
       }
@@ -467,18 +468,8 @@ const ProductsPage = () => {
         files.forEach((file) => uploadFormData.append('files', file));
         uploadFormData.append('productId', productId);
 
-        const response = await fetch(`${apiBaseUrl}/product-photos/upload-multiple`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: uploadFormData,
-        });
-
-        if (!response.ok) {
-          const body = await response.json().catch(() => null);
-          throw { data: body ?? { message: "Les photos n'ont pas pu être envoyées." } };
-        }
+        const response = await sendWithProgress(`${apiBaseUrl}/product-photos/upload-multiple`, uploadFormData, token, setUploadProgress);
+        if (!response.ok) throw { data: response.body ?? { message: "Les photos n'ont pas pu être envoyées." } };
         showToast('Photos téléchargées avec succès', 'success');
       }
 
@@ -495,6 +486,7 @@ const ProductsPage = () => {
       showToast(apiErrorMessage(error, 'Erreur lors de l\'opération'), 'error', 6000);
     } finally {
       setIsSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -677,6 +669,15 @@ const ProductsPage = () => {
         assistant={<ProductAssistant onApply={applyAi} />}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          <PhotoSlots
+            slots={photoSlots}
+            onAdd={(files) => void addPhotos(files)}
+            onRemove={removePhotoSlot}
+            busy={compressing > 0}
+            pending={compressing}
+            loading={loadingPhotos}
+            uploadProgress={uploadProgress}
+          />
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nom du produit</label>
             <input
@@ -931,8 +932,6 @@ const ProductsPage = () => {
               placeholder="Sélectionner un co-client..."
             />
           </div>
-
-          <PhotoSlots slots={photoSlots} onAdd={(files) => void addPhotos(files)} onRemove={removePhotoSlot} busy={compressing} />
 
           {/* Toggle for Depot Mode */}
           <div>
@@ -1246,3 +1245,30 @@ const ProductsPage = () => {
 };
 
 export default ProductsPage;
+
+/** multipart POST with upload progress (fetch has none). Resolves with the parsed JSON body. */
+function sendWithProgress(url: string, body: FormData, token: string | null, onProgress?: (pct: number) => void) {
+  return new Promise<{ ok: boolean; body: unknown }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    if (onProgress) {
+      onProgress(0);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
+      };
+    }
+    xhr.onload = () => {
+      let parsed: unknown = null;
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        parsed = null;
+      }
+      if (onProgress && xhr.status < 300) onProgress(100);
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, body: parsed });
+    };
+    xhr.onerror = () => reject({ data: { message: "Connexion perdue pendant l'envoi des photos." } });
+    xhr.send(body);
+  });
+}

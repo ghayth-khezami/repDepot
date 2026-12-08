@@ -32,7 +32,7 @@ import { ProductService } from "./product.service";
 import { CreateProductDto } from "./dto/create-product.dto";
 import { UpdateProductDto } from "./dto/update-product.dto";
 import { LabelExportQueryDto, ProductQueryDto } from "./dto/product-query.dto";
-import { ChangeLifecycleDto } from "./dto/change-lifecycle.dto";
+import { ChangeLifecycleDto, UpdateSoldAtDto } from "./dto/change-lifecycle.dto";
 import { SetFeaturedProductsDto } from "./dto/set-featured-products.dto";
 import { PublishProductsDto } from "./dto/publish-products.dto";
 import { buildProductsReportPdf } from "../export/products-report-pdf";
@@ -349,7 +349,15 @@ export class ProductController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: "Change status: EN_VENTE → VENDU → PAYE (or reset). Notifies the déposant." })
   changeLifecycle(@Param("id") id: string, @Body() dto: ChangeLifecycleDto) {
-    return this.productService.changeLifecycle(id, dto.to);
+    return this.productService.changeLifecycle(id, dto.to, dto.soldAt);
+  }
+
+  @Patch(":id/sold-at")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: "Change the sale date of a sold article (and of its in-shop sale when it is the only article)" })
+  updateSoldAt(@Param("id") id: string, @Body() dto: UpdateSoldAtDto) {
+    return this.productService.updateSoldAt(id, dto.soldAt);
   }
 
   @Get("lookup/:code")

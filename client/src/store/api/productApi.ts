@@ -108,10 +108,15 @@ export const productApi = baseApi.injectEndpoints({
     }),
     changeLifecycle: builder.mutation<
       { id: string; from: ProductStage; stage: ProductStage; notification: NotifySummary | null },
-      { id: string; to: ProductStage }
+      { id: string; to: ProductStage; soldAt?: string }
     >({
-      query: ({ id, to }) => ({ url: `/products/${id}/lifecycle`, method: 'PATCH', body: { to } }),
-      invalidatesTags: (r, e, { id }) => [{ type: 'Product', id }, 'Product', 'CoClient'],
+      query: ({ id, to, soldAt }) => ({ url: `/products/${id}/lifecycle`, method: 'PATCH', body: soldAt ? { to, soldAt } : { to } }),
+      invalidatesTags: (r, e, { id }) => [{ type: 'Product', id }, 'Product', 'CoClient', 'Command'],
+    }),
+    /** Change the sale date of a sold article (YYYY-MM-DD). */
+    updateSoldAt: builder.mutation<{ id: string; soldAt: string }, { id: string; soldAt: string }>({
+      query: ({ id, soldAt }) => ({ url: `/products/${id}/sold-at`, method: 'PATCH', body: { soldAt } }),
+      invalidatesTags: (r, e, { id }) => [{ type: 'Product', id }, 'Product', 'CoClient', 'Command'],
     }),
     updateProduct: builder.mutation<Product, { id: string; data: UpdateProductDto }>({
       query: ({ id, data }) => ({
@@ -157,6 +162,7 @@ export const {
   useGetProductsTodoQuery,
   useRefineDescriptionMutation,
   useChangeLifecycleMutation,
+  useUpdateSoldAtMutation,
   usePublishProductsMutation,
   useGetProductsFeedInfiniteQuery,
   useGetProductsQuery,

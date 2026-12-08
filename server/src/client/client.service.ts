@@ -1,6 +1,15 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateClientDto } from "./dto/create-client.dto";
+import { UpdateClientDto } from "./dto/update-client.dto";
+
+const emailTaken = (e: unknown) => {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    return new ConflictException("Cet email est déjà utilisé par un autre client.");
+  }
+  return e;
+};
 import { ClientQueryDto } from "./dto/client-query.dto";
 import { PaginatedResponse } from "../common/dto/pagination.dto";
 
@@ -9,8 +18,15 @@ export class ClientService {
   constructor(private prisma: PrismaService) {}
 
   async create(createClientDto: CreateClientDto) {
-    return this.prisma.client.create({
-      data: createClientDto,
+    return this.prisma.client.create({ data: createClientDto }).catch((e) => {
+      throw emailTaken(e);
+    });
+  }
+
+  async update(id: string, dto: UpdateClientDto) {
+    await this.findOne(id);
+    return this.prisma.client.update({ where: { id }, data: dto }).catch((e) => {
+      throw emailTaken(e);
     });
   }
 

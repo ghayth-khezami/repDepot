@@ -1,6 +1,7 @@
 import { publishProductStatusChanged } from "../common/domain-events";
 import { COMMISSION_MESSAGE, isAllowedCommission } from "../common/commission";
 import { assertTransition, ProductStage, stageData, stageOf } from "./lifecycle";
+import { WALK_IN_EMAIL, detachFromOrders, saleDate } from "../command/sale-helpers";
 import { deposantSearchClauses } from "./deposant-search";
 import { loadProductReport } from "../export/product-report";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
@@ -685,6 +686,7 @@ export class ProductService {
         },
       });
       await this.syncCategoryLinks(tx, id, updateProductDto);
+      if (stageChanged && (toStage === "EN_VENTE" || toStage === "RETIRE")) await detachFromOrders(tx, [id]);
       return product;
     });
     if (stageChanged) {
@@ -698,7 +700,7 @@ export class ProductService {
    * EN_VENTE → VENDU → PAYE (+ reset to EN_VENTE). Validates the transition, stamps soldAt / paidAt,
    * then publishes `product.status.changed` and returns what was sent to the déposant.
    */
-  async changeLifecycle(id: string, to: ProductStage) {
+  async changeLifecycle(id: string, to: ProductStage, soldAtInput?: string) {
     const p = await this.prisma.product.findUnique({
       where: { id },
       select: { id: true, isDepot: true, status: true, payoutStatus: true, soldAt: true, paidAt: true },
@@ -707,11 +709,40 @@ export class ProductService {
     const from = stageOf(p);
     assertTransition(from, to, p.isDepot);
     if (from === to) return { id, from, stage: to, notification: null };
-    await this.prisma.product.update({ where: { id }, data: stageData(to, p.isDepot, { soldAt: p.soldAt, paidAt: p.paidAt }) });
+    const soldAt = to === "VENDU" && soldAtInput ? saleDate(soldAtInput) : undefined;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id },
+        data: { ...stageData(to, p.isDepot, { soldAt: p.soldAt, paidAt: p.paidAt }), ...(soldAt ? { soldAt } : {}) },
+      });
+      // Back on sale / withdrawn: the article leaves its order, so it can be sold again (new order or in-shop sale).
+      if (to === "EN_VENTE" || to === "RETIRE") await detachFromOrders(tx, [id]);
+    });
     const summary = await publishProductStatusChanged({ productIds: [id], to, source: "manual" });
     // Manual "Vendu": nobody is notified yet (the déposant is told when the order is created).
     const notification = to === "PAYE" ? summary : null;
     return { id, from, stage: to, notification };
+  }
+
+  /** Edit the sale date of a sold article. An in-shop sale holding only this article follows the new date. */
+  async updateSoldAt(id: string, soldAtInput: string) {
+    const soldAt = saleDate(soldAtInput);
+    const p = await this.prisma.product.findUnique({
+      where: { id },
+      select: { status: true, commandDetails: { select: { command: { select: { id: true, _count: { select: { commandDetails: true } }, commandDetails: { take: 1, select: { client: { select: { email: true } } } } } } } } },
+    });
+    if (!p) throw new NotFoundException("Produit introuvable.");
+    if (p.status !== ProductStatus.VENDU) throw new BadRequestException("Seul un article vendu a une date de vente.");
+    await this.prisma.$transaction(async (tx) => {
+      await tx.product.update({ where: { id }, data: { soldAt } });
+      for (const d of p.commandDetails) {
+        const c = d.command;
+        if (c._count.commandDetails === 1 && c.commandDetails[0]?.client?.email === WALK_IN_EMAIL) {
+          await tx.command.update({ where: { id: c.id }, data: { createdAt: soldAt, acceptedAt: soldAt, deliveredAt: soldAt, dateLivraison: soldAt } });
+        }
+      }
+    });
+    return { id, soldAt };
   }
 
   /** Admin guide: how many products still for sale need completing (photo, surcharge, sub-category). */

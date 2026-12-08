@@ -14,8 +14,8 @@ import { SiteSettingsService } from "../site-settings/site-settings.service";
 import { SurPlaceCommandDto } from "./dto/sur-place-command.dto";
 import { CustomerGateway } from "../notification/customer.gateway";
 
-/** Shared client used for in-shop sales ("Achat sur place"). */
-export const WALK_IN_EMAIL = "sur-place@bebedepot.local";
+import { WALK_IN_EMAIL, saleDate } from "./sale-helpers";
+export { WALK_IN_EMAIL };
 
 /** Sets soldAt (first sale only) and the default payout status for dépôt products. */
 async function stampSold(tx: any, productIds: string[]) {
@@ -50,7 +50,7 @@ export class CommandService {
         PrixVente: true,
         PrixAchat: true,
         isDepot: true,
-        _count: { select: { commandDetails: true } },
+        _count: { select: { commandDetails: { where: { command: { status: { not: CommandStatus.CANCELLED } } } } } },
       },
     });
 
@@ -138,6 +138,7 @@ export class CommandService {
   async create(createCommandDto: CreateCommandDto) {
     const { productIds, clientId, guestClient, coClientId, adresseLivraison, dateLivraison } =
       createCommandDto;
+    const orderDate = createCommandDto.date ? saleDate(createCommandDto.date) : null;
     const pricing = await this.resolvePricing(productIds);
 
     const created = await this.persistCommandInTx(this.prisma, {
@@ -152,6 +153,11 @@ export class CommandService {
       productsNumber: pricing.productsNumber,
       status: createCommandDto.status ?? CommandStatus.NOT_DELIVERED,
     });
+    if (created && orderDate) {
+      // Chosen order date (not only today): the order and its articles' sale date follow it.
+      await this.prisma.command.update({ where: { id: created.id }, data: { createdAt: orderDate } });
+      await this.prisma.product.updateMany({ where: { id: { in: productIds } }, data: { soldAt: orderDate } });
+    }
     if (created) void this.notificationService.emailCommandCreated(created as never);
     return created;
   }
@@ -161,7 +167,7 @@ export class CommandService {
     const productIds = [...new Set(dto.productIds)];
     const pricing = await this.resolvePricing(productIds);
     const shop = await this.siteSettings.getShopContact();
-    const when = dto.date ? new Date(dto.date) : new Date();
+    const when = dto.date ? saleDate(dto.date) : new Date();
     const walkIn = await this.prisma.client.upsert({
       where: { email: WALK_IN_EMAIL },
       update: {},

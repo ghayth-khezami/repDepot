@@ -21,7 +21,7 @@ export interface ClientCommandHistoryItem {
 
 export const clientApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getClientsFeed: pagedFeed<Client, Record<string, unknown>>(builder, '/clients', 'Client'),
+    getClientsFeed: pagedFeed<Client, Record<string, unknown>>(builder, '/clients', 'Client', 30),
     getClients: builder.query<PaginatedResponse<Client>, QueryParams>({
       query: (params) => ({
         url: '/clients',
@@ -45,6 +45,10 @@ export const clientApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Client'],
     }),
+    updateClient: builder.mutation<Client, { id: string; data: Partial<CreateClientDto> }>({
+      query: ({ id, data }) => ({ url: `/clients/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: ['Client', 'Command'],
+    }),
     deleteClient: builder.mutation<void, string>({
       query: (id) => ({
         url: `/clients/${id}`,
@@ -61,5 +65,6 @@ export const {
   useGetClientQuery,
   useGetClientCommandHistoryQuery,
   useCreateClientMutation,
+  useUpdateClientMutation,
   useDeleteClientMutation,
 } = clientApi;

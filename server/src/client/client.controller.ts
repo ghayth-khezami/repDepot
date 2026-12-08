@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   Delete,
@@ -21,6 +22,7 @@ import {
 import { Response } from "express";
 import { ClientService } from "./client.service";
 import { CreateClientDto } from "./dto/create-client.dto";
+import { UpdateClientDto } from "./dto/update-client.dto";
 import { ClientQueryDto } from "./dto/client-query.dto";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../auth/roles.guard";
@@ -278,6 +280,13 @@ export class ClientController {
   @ApiResponse({ status: 200, description: "Client command history" })
   getCommandHistory(@Param("id") id: string) {
     return this.clientService.getCommandHistory(id);
+  }
+
+  @Patch(":id")
+  @ApiOperation({ summary: "Update a client" })
+  @ApiParam({ name: "id", description: "Client ID" })
+  update(@Param("id") id: string, @Body() dto: UpdateClientDto) {
+    return this.clientService.update(id, dto);
   }
 
   @Delete(":id")

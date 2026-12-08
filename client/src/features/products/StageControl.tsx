@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ChevronDown, Clock3, RotateCcw, ShoppingBag, Truck } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock3, RotateCcw, ShoppingBag, Store, Truck } from 'lucide-react';
 import { useCreateSurPlaceCommandMutation } from '../../store/api/commandApi';
 import { store } from '../../store/store';
-import { productApi, type NotifySummary, type ProductStage } from '../../store/api/productApi';
+import { productApi, useChangeLifecycleMutation, type NotifySummary, type ProductStage } from '../../store/api/productApi';
+import { todayIso } from './SoldDateEditor';
 import { useToast } from '../../context/ToastContext';
 import { apiErrorMessage } from '../../lib/apiError';
 import { cn } from '../../lib/cn';
@@ -96,17 +97,27 @@ export default function StageControl({
   const [local, setLocal] = useState<ProductStage | null>(null);
   const [open, setOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  /** After "Vendu": what kind of sale? (order to deliver / in-shop sale / later) */
-  const [nextStep, setNextStep] = useState(false);
-  const [nextTitle, setNextTitle] = useState('Article vendu 🎉 Et maintenant ?');
-  const [saleDate, setSaleDate] = useState(() => new Date().toISOString().slice(0, 10));
+  /**
+   * Sale popup, every time an article becomes « Vendu » (also after a reset to « En vente »):
+   * sale date (not only today) + how it sold — in the shop, in a customer order, or just « Vendu ».
+   * `sell`: the article is still « En vente » (the popup does the change); `order`: already Payé, only the order is missing.
+   */
+  const [sale, setSale] = useState<null | 'sell' | 'order'>(null);
+  const [saleDate, setSaleDate] = useState(todayIso);
   const [createSurPlace, { isLoading: creatingSale }] = useCreateSurPlaceCommandMutation();
+  const [changeLifecycle, { isLoading: marking }] = useChangeLifecycleMutation();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const current = local ?? stage;
   const meta = STAGE_META[current];
 
   const pick = (to: ProductStage) => {
+    if (to === 'VENDU' && current === 'EN_VENTE') {
+      setOpen(false);
+      setSaleDate(todayIso());
+      setSale('sell');
+      return;
+    }
     if (to === 'EN_VENTE' && (current === 'VENDU' || current === 'PAYE') && !confirmReset) {
       setConfirmReset(true);
       return;
@@ -124,22 +135,58 @@ export default function StageControl({
       },
       onDone: () => setLocal(null),
     });
-    // Same flow for "Vendu" and "Payé": the sale must have its order (delivery or in-shop sale).
-    if ((to === 'VENDU' || to === 'PAYE') && !inOrder) {
-      setNextTitle(to === 'PAYE' ? 'Article payé ✅ Et la vente ?' : 'Article vendu 🎉 Et maintenant ?');
-      setNextStep(true);
+    // « Payé » without an order yet: ask how it was sold (in the shop / customer order).
+    if (to === 'PAYE' && !inOrder) {
+      setSaleDate(todayIso());
+      setSale('order');
     }
   };
 
+  const sold = () => {
+    setLocal('VENDU');
+    onChanged?.('VENDU');
+  };
+  const dateLabel = () => new Date(`${saleDate}T12:00:00`).toLocaleDateString('fr-FR');
+
+  /** In the shop: « Client sur place » order, delivered, dated with the chosen day (it also marks the article sold). */
   const sellInShop = async () => {
     try {
-      await createSurPlace({ productIds: [productId], date: new Date(`${saleDate}T12:00:00`).toISOString() }).unwrap();
-      showToast('Commande « achat sur place » créée', 'success');
-      setNextStep(false);
+      await createSurPlace({ productIds: [productId], date: saleDate }).unwrap();
+      if (sale === 'sell') sold();
+      showToast(`Vendu en boutique le ${dateLabel()} · commande créée`, 'success');
+      setSale(null);
     } catch (e) {
-      showToast(apiErrorMessage(e, 'Création de la commande impossible'), 'error', 6000);
+      showToast(apiErrorMessage(e, 'Création de la vente impossible'), 'error', 6000);
     }
   };
+
+  /** Mark « Vendu » on the chosen day (the order, if any, is made after). */
+  const markSold = async () => {
+    const res = await changeLifecycle({ id: productId, to: 'VENDU', soldAt: saleDate }).unwrap();
+    sold();
+    return res;
+  };
+
+  const sellWithOrder = async () => {
+    try {
+      if (sale === 'sell') await markSold();
+      setSale(null);
+      navigate(`/commands?productId=${productId}&date=${saleDate}`);
+    } catch (e) {
+      showToast(apiErrorMessage(e, 'Changement de statut impossible.'), 'error', 6000);
+    }
+  };
+
+  const onlySold = async () => {
+    try {
+      await markSold();
+      showToast(`Vendu le ${dateLabel()}`, 'success');
+      setSale(null);
+    } catch (e) {
+      showToast(apiErrorMessage(e, 'Changement de statut impossible.'), 'error', 6000);
+    }
+  };
+  const busy = creatingSale || marking;
 
   const options: ProductStage[] = isDepot ? ['EN_VENTE', 'VENDU', 'PAYE', 'RETIRE'] : ['EN_VENTE', 'VENDU', 'RETIRE'];
 
@@ -238,50 +285,64 @@ export default function StageControl({
         )}
       </BottomSheet>
 
-      <BottomSheet open={nextStep} onClose={() => setNextStep(false)} title={nextTitle}>
-        <div className="space-y-2">
+      <BottomSheet open={sale !== null} onClose={() => !busy && setSale(null)} title={sale === 'order' ? 'Article payé ✅ Et la vente ?' : 'Article vendu 🎉'}>
+        <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+          <div className="bd-glass rounded-2xl border p-3">
+            <label htmlFor={`sale-date-${productId}`} className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-bd-ink">
+              <CalendarDays size={18} className="text-bd-violet" aria-hidden /> Date de la vente
+            </label>
+            <input
+              id={`sale-date-${productId}`}
+              type="date"
+              data-dictation="off"
+              value={saleDate}
+              max={todayIso()}
+              onChange={(e) => setSaleDate(e.target.value)}
+              className="bd-input"
+            />
+            <p className="mt-1.5 text-xs font-semibold text-bd-muted">Aujourd'hui par défaut — choisissez le vrai jour de la vente.</p>
+          </div>
+
           <button
             type="button"
-            onClick={() => {
-              setNextStep(false);
-              navigate(`/commands?productId=${productId}`);
-            }}
-            className="bd-focus flex min-h-[64px] w-full items-center gap-3 rounded-2xl bg-grad-pink-strong px-4 text-left text-white shadow-glow-pink active:scale-[0.99]"
+            disabled={busy || !saleDate}
+            onClick={() => void sellInShop()}
+            className="bd-focus bd-active flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-4 text-left active:scale-[0.99] disabled:opacity-60"
+          >
+            <Store size={22} aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block font-extrabold">{creatingSale ? 'Création…' : 'Vendu en boutique'}</span>
+              <span className="block text-xs font-semibold text-white/85">Client sur place · commande créée et livrée</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy || !saleDate}
+            onClick={() => void sellWithOrder()}
+            className="bd-focus flex min-h-[64px] w-full items-center gap-3 rounded-2xl bg-grad-pink-strong px-4 text-left text-white shadow-glow-pink active:scale-[0.99] disabled:opacity-60"
           >
             <Truck size={22} aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block font-extrabold">Continuer la commande</span>
-              <span className="block text-xs font-semibold text-white/85">Client, adresse et date de livraison</span>
+              <span className="block font-extrabold">Commande avec un client</span>
+              <span className="block text-xs font-semibold text-white/85">Client, adresse et livraison · datée du jour choisi</span>
             </span>
           </button>
-          <div className="rounded-2xl border border-bd-line/10 bg-bd-bg p-3">
-            <p className="flex items-center gap-2 font-extrabold text-bd-ink">
-              <ShoppingBag size={20} className="text-bd-violet" aria-hidden /> Achat sur place
-            </p>
-            <p className="mb-2 text-xs font-semibold text-bd-muted">Client inconnu, vendu en boutique — la commande est créée et marquée livrée.</p>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                aria-label="Date de la vente"
-                data-dictation="off"
-                value={saleDate}
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={(e) => setSaleDate(e.target.value)}
-                className="bd-input min-w-0 flex-1"
-              />
-              <button
-                type="button"
-                disabled={creatingSale || !saleDate}
-                onClick={() => void sellInShop()}
-                className="bd-focus min-h-[44px] shrink-0 rounded-2xl bg-grad-violet-strong px-4 text-sm font-extrabold text-white disabled:opacity-60"
-              >
-                {creatingSale ? 'Création…' : 'Créer'}
-              </button>
-            </div>
-          </div>
-          <button type="button" onClick={() => setNextStep(false)} className="bd-focus flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl font-extrabold text-bd-muted">
-            <Clock3 size={16} aria-hidden /> Plus tard
-          </button>
+
+          {sale === 'sell' ? (
+            <button
+              type="button"
+              disabled={busy || !saleDate}
+              onClick={() => void onlySold()}
+              className="bd-focus bd-glass flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border font-extrabold text-bd-ink disabled:opacity-60"
+            >
+              <ShoppingBag size={18} className="text-bd-violet" aria-hidden /> {marking ? 'Enregistrement…' : 'Marquer vendu seulement'}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setSale(null)} className="bd-focus flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl font-extrabold text-bd-muted">
+              <Clock3 size={16} aria-hidden /> Plus tard
+            </button>
+          )}
         </div>
       </BottomSheet>
     </>

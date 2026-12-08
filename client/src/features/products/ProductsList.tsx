@@ -41,7 +41,6 @@ import {
   SheetSection,
   SheetTile,
   Skeleton,
-  StickyActionBar,
   Pager,
   useDesktopPager,
   useIsDesktop,
@@ -176,7 +175,7 @@ export default function ProductsList({
     <div className="bd-ui w-full pb-24">
       <PageHeader eyebrow="Catalogue" title="Produits" subtitle="Achats et articles déposés (D-…)" onMore={() => openPicker('actions')} />
 
-      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
+      <div className={cn('space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150', selecting && 'max-md:sticky max-md:top-14 max-md:z-20 max-md:-mx-4 max-md:bg-bd-bg/60 max-md:px-4 max-md:pb-3 max-md:backdrop-blur-2xl')}>
         <div className="flex items-center gap-3">
           <SearchBar value={q} onChange={setQ} placeholder="Nom, réf., déposant ou téléphone…" className="flex-1" />
           <button
@@ -211,6 +210,35 @@ export default function ProductsList({
           <FilterChip icon={UserRound} label={deposant?.label ?? 'Déposant'} active={!!deposant} onClick={() => openPicker('deposant')} onClear={() => setDeposant(null)} />
           <FilterChip icon={Globe} label={site === 'yes' ? 'En ligne' : site === 'no' ? 'Hors ligne' : 'Site'} active={!!site} onClick={() => openPicker('site')} onClear={() => setSite(null)} />
         </FilterChips>
+        {selecting ? (
+          <div className="bd-glass bd-glass-strong bd-anim-fade-up flex flex-wrap items-center gap-2 rounded-2xl border p-2" role="region" aria-label="Publication des produits sélectionnés">
+            <span className="px-2 text-sm font-extrabold text-bd-ink">
+              {selected.size ? `${selected.size} sélectionné${selected.size > 1 ? 's' : ''}` : 'Touchez les produits à publier'}
+            </span>
+            <span className="flex-1" />
+            <button
+              type="button"
+              onClick={() => {
+                const visible = (isDesktop ? pager.pageItems : products).map((p) => p.id);
+                const all = visible.every((id) => selected.has(id));
+                setSelected((cur) => {
+                  const n = new Set(cur);
+                  visible.forEach((id) => (all ? n.delete(id) : n.add(id)));
+                  return n;
+                });
+              }}
+              className="bd-focus min-h-[44px] shrink-0 rounded-xl border border-bd-line/15 px-3 text-sm font-extrabold text-bd-ink"
+            >
+              Tout
+            </button>
+            <button type="button" disabled={!selected.size || publishing} onClick={() => void doPublish(false)} className="bd-focus min-h-[44px] shrink-0 rounded-xl border border-bd-line/15 px-3 text-sm font-extrabold text-bd-ink disabled:opacity-50">
+              Retirer
+            </button>
+            <button type="button" disabled={!selected.size || publishing} onClick={() => void doPublish(true)} className="bd-focus bd-active inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold disabled:opacity-50">
+              <Globe size={16} aria-hidden /> {selected.size ? `Publier ${selected.size}` : 'Publier'}
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <ProductsTodoGuide
@@ -272,33 +300,9 @@ export default function ProductsList({
         </EmptyState>
       )}
 
-      {selecting ? (
-        <StickyActionBar>
-          <button
-            type="button"
-            onClick={() => {
-              const visible = (isDesktop ? pager.pageItems : products).map((p) => p.id);
-              const all = visible.every((id) => selected.has(id));
-              setSelected((cur) => {
-                const n = new Set(cur);
-                visible.forEach((id) => (all ? n.delete(id) : n.add(id)));
-                return n;
-              });
-            }}
-            className="bd-focus min-h-[52px] shrink-0 rounded-2xl border border-bd-line/15 px-3 text-sm font-extrabold text-bd-ink"
-          >
-            Tout
-          </button>
-          <button type="button" disabled={!selected.size || publishing} onClick={() => void doPublish(false)} className="bd-focus min-h-[52px] shrink-0 rounded-2xl border border-bd-line/15 px-3 text-sm font-extrabold text-bd-ink disabled:opacity-50">
-            Retirer
-          </button>
-          <button type="button" disabled={!selected.size || publishing} onClick={() => void doPublish(true)} className="bd-focus inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-grad-pink-strong px-4 text-[15px] font-extrabold text-white shadow-glow-pink disabled:opacity-50">
-            <Globe size={18} aria-hidden /> {selected.size ? `Publier ${selected.size} produit${selected.size > 1 ? 's' : ''}` : 'Sélectionnez des produits'}
-          </button>
-        </StickyActionBar>
-      ) : (
+      {!selecting ? (
         <Fab icon={Plus} label="Ajouter" onClick={onAdd} />
-      )}
+      ) : null}
 
       <BottomSheet open={picker === 'site'} onClose={() => setPicker(null)} title="Visibilité sur le site">
         <ul className="space-y-2">
