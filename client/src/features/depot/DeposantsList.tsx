@@ -42,6 +42,7 @@ export default function DeposantsList({ onPick, onNew, onDictate }: { onPick: (d
     hasNextPage: !!feed.hasNextPage,
     isFetchingNextPage: feed.isFetchingNextPage,
     fetchNextPage: () => void feed.fetchNextPage(),
+    pageSize: 30,
     resetKey: `${search}|${seg}`,
   });
   const visible = isDesktop ? pager.pageItems : rows;

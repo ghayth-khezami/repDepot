@@ -6,7 +6,7 @@ import PhotoCarousel from '../../components/PhotoCarousel';
 import OrderBadge from './OrderBadge';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Camera, ChevronLeft, MoreHorizontal, Package, Pencil, Printer, Barcode, ShoppingCart, Trash2, Truck, Instagram } from 'lucide-react';
+import { CalendarCheck, Camera, ChevronLeft, MoreHorizontal, Package, Pencil, Printer, Barcode, ShoppingCart, Trash2, Truck, Instagram } from 'lucide-react';
 import { useGetProductQuery } from '../../store/api/productApi';
 import { uploadUrl } from '../../lib/apiBase';
 import { formatTnd, splitCommission, toMillimes } from '../../lib/money';
@@ -69,8 +69,6 @@ export default function ProductDetailSheet({
   const extraRows = p
     ? [
         p.barcode ? { label: 'Code-barres', value: p.barcode } : null,
-        p.soldAt ? { label: 'Vendu le', value: d(p.soldAt) } : null,
-        p.paidAt ? { label: 'Payé le', value: d(p.paidAt) } : null,
         p.isDepot ? { label: 'Commission', value: `${p.depotPercentage ?? 0} %` } : null,
         { label: 'Coups de cœur', value: String(p.likesCount ?? 0) },
       ].filter(Boolean) as Array<{ label: string; value: string }>
@@ -139,6 +137,11 @@ export default function ProductDetailSheet({
                   </span>
                   <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!p.orders?.length} size="sm" />
                   <OrderBadge status={p.orders?.[0]?.command.status} />
+                  {p.soldAt && p.status === 'VENDU' ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-bd-success-bg px-2.5 py-1 text-xs font-extrabold text-bd-success">
+                      <CalendarCheck size={13} aria-hidden /> Vendu le {d(p.soldAt)}
+                    </span>
+                  ) : null}
                 </div>
                 <h2 className="mt-2 text-[22px] font-extrabold leading-tight text-bd-ink">{p.productName}</h2>
                 {p.depositRequest ? (
@@ -187,6 +190,8 @@ export default function ProductDetailSheet({
                     </InfoRow>
                   ) : null}
                   <InfoRow label="Ajouté le">{d(p.createdAt)}</InfoRow>
+                  {p.soldAt && p.status === 'VENDU' ? <InfoRow label="Vendu le">{d(p.soldAt)}</InfoRow> : null}
+                  {p.paidAt && p.status === 'VENDU' ? <InfoRow label="Payé le">{d(p.paidAt)}</InfoRow> : null}
                   {more ? extraRows.map((r) => <InfoRow key={r.label} label={r.label}>{r.value}</InfoRow>) : null}
                 </div>
                 {extraRows.length ? (

@@ -29,7 +29,7 @@ export const coClientApi = baseApi.injectEndpoints({
       },
       query: ({ queryArg, pageParam }) => ({
         url: '/co-clients',
-        params: Object.fromEntries(Object.entries({ ...queryArg, page: pageParam, limit: 20 }).filter(([, v]) => v !== undefined && v !== '')),
+        params: Object.fromEntries(Object.entries({ ...queryArg, page: pageParam, limit: 30 }).filter(([, v]) => v !== undefined && v !== '')),
       }),
       providesTags: ['CoClient'],
     }),

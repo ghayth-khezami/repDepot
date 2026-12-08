@@ -1,4 +1,4 @@
-import { Barcode, Check, EyeOff, Globe, Package } from 'lucide-react';
+import { Barcode, CalendarCheck, Check, EyeOff, Globe, Package } from 'lucide-react';
 import PhotoCarousel from '../../components/PhotoCarousel';
 import HeartButton from './HeartButton';
 import OrderBadge from './OrderBadge';
@@ -8,6 +8,17 @@ import { uploadUrl } from '../../lib/apiBase';
 import { formatTnd, toMillimes } from '../../lib/money';
 import { cn } from '../../lib/cn';
 import type { Product } from '../../types';
+
+/** "Vendu le 08/12/2026" under the price of a sold article. */
+export function SoldDate({ soldAt, className }: { soldAt?: string | null; className?: string }) {
+  if (!soldAt) return null;
+  return (
+    <p className={cn('flex items-center gap-1 font-extrabold text-bd-success', className)} title="Date de vente">
+      <CalendarCheck size={13} aria-hidden className="shrink-0" />
+      <span className="truncate">Vendu le {new Date(soldAt).toLocaleDateString('fr-FR')}</span>
+    </p>
+  );
+}
 
 export function SiteBadge({ published, className }: { published?: boolean; className?: string }) {
   return (
@@ -101,6 +112,7 @@ export default function ProductGridCard({
               {p.isPublished ? <Globe size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}
             </span>
           </div>
+          {p.status === 'VENDU' ? <SoldDate soldAt={p.soldAt} className="text-[11px]" /> : null}
           <div className="mt-auto flex flex-wrap items-center gap-1 pt-0.5">
             <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!orderStatus} size="sm" />
             <OrderBadge status={orderStatus} />
@@ -115,6 +127,7 @@ export default function ProductGridCard({
             <span className="mt-0.5 line-clamp-2 min-h-[2.6em] text-[15px] font-extrabold leading-tight text-bd-ink">{p.productName}</span>
           </button>
           <p className="text-lg font-black tabular-nums text-bd-ink">{formatTnd(toMillimes(p.PrixVente))}</p>
+          {p.status === 'VENDU' ? <SoldDate soldAt={p.soldAt} className="-mt-1 text-xs" /> : null}
           <div className="mt-auto flex flex-wrap items-center gap-1">
             <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!orderStatus} size="sm" />
             <OrderBadge status={orderStatus} />

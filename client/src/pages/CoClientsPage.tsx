@@ -12,7 +12,7 @@ import ExcelButton from '../components/ExcelButton';
 
 const CoClientsPage = () => {
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(30);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCoClient, setSelectedCoClient] = useState<CoClient | null>(null);

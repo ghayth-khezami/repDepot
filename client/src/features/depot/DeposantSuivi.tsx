@@ -26,6 +26,18 @@ type Item = DeposantOverview['products'][number];
 
 const fmtPhone = (p: string) => p.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3');
 const shortDate = (x: string) => new Date(x).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+const fullDate = (x: string) => new Date(x).toLocaleDateString('fr-FR');
+
+/** "Vendu le 08/12/2026 · payé le 10/12/2026" for a sold / paid article. */
+function SoldLine({ p }: { p: { stage: string; soldAt: string | null; paidAt?: string | null } }) {
+  if ((p.stage !== 'VENDU' && p.stage !== 'PAYE') || !p.soldAt) return null;
+  return (
+    <span className="block text-xs font-extrabold text-bd-success">
+      Vendu le {fullDate(p.soldAt)}
+      {p.stage === 'PAYE' && p.paidAt ? ` · payé le ${fullDate(p.paidAt)}` : ''}
+    </span>
+  );
+}
 
 const TABS: Array<{ key: Tab; label: string; empty: string }> = [
   { key: 'EN_VENTE', label: 'En vente', empty: 'Aucun article en vente pour le moment.' },
@@ -103,6 +115,7 @@ function ContractsPanel({
                             <span className="block text-xs font-bold tabular-nums text-bd-muted">
                               {formatTnd(p.priceMillimes)} · part <span className="text-bd-success">{formatTnd(p.depositorMillimes, false)}</span>
                             </span>
+                            <SoldLine p={p} />
                           </span>
                         </button>
                         {p.stage !== 'RETIRE' ? <StageControl productId={p.id} stage={p.stage} isDepot inOrder={p.inOrder} size="sm" /> : <span className="text-xs font-bold text-bd-muted">Retiré</span>}
@@ -451,6 +464,7 @@ function Body({ d, onClose }: { d: DeposantOverview; onClose: () => void }) {
                             <span className="block text-xs font-bold text-bd-muted tabular-nums">
                               {formatTnd(p.priceMillimes)} · part <span className="text-bd-success">{formatTnd(p.depositorMillimes, false)}</span>
                             </span>
+                            <SoldLine p={p} />
                           </span>
                           <ChevronRight size={16} className="ml-auto shrink-0 text-bd-muted" aria-hidden />
                         </button>
