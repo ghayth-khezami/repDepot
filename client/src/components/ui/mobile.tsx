@@ -192,12 +192,12 @@ export function ListRow({
 /* ───────────────────────── Fab ───────────────────────── */
 
 /** The one primary action of a screen (magenta), above the mobile tab bar. */
-export function Fab({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+export function Fab({ icon: Icon, label, onClick, mobileOnly }: { icon: LucideIcon; label: string; onClick: () => void; /** The page already has this button in its desktop header. */ mobileOnly?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="bd-focus fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-grad-pink-strong px-5 text-[15px] font-extrabold text-white shadow-[0_12px_30px_rgba(190,24,93,0.4)] transition active:scale-95 md:bottom-8 md:right-8"
+      className={cn(mobileOnly && 'md:hidden', 'bd-focus fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-30 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-grad-pink-strong px-5 text-[15px] font-extrabold text-white shadow-[0_12px_30px_rgba(190,24,93,0.4)] transition active:scale-95 md:bottom-8 md:right-8')}
     >
       <Icon size={20} aria-hidden /> {label}
     </button>

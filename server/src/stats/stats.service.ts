@@ -1,4 +1,5 @@
 import { addMonths, productSplit } from "../depot/depot.service";
+import { CoClientGeocoder } from "../geo/co-client-geocoder";
 import { WALK_IN_EMAIL } from "../command/command.service";
 
 /** Shop position (Google Maps « Bébé dépôt by Mme Khezami »). Override with SHOP_LAT / SHOP_LNG. */
@@ -23,7 +24,10 @@ export interface StatsQueryDto {
 
 @Injectable()
 export class StatsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly geocoder: CoClientGeocoder,
+  ) {}
 
   async getKPIs(query: StatsQueryDto) {
     const where = this.buildWhereClause(query);
@@ -611,6 +615,8 @@ export class StatsService {
         },
       }),
     ]);
+    // Déposants saved with only a typed address get their position in the background (next load shows it).
+    this.geocoder.locateLater(...rows.filter((r) => r.coClient && (r.coClient.lat == null || r.coClient.lng == null)).slice(0, 10).map((r) => r.coClient!.id));
     const soon = Date.now() + 14 * 86_400_000;
     const data = rows
       .filter((r) => r.coClient)

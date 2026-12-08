@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { CoClientGeocoder } from "../geo/co-client-geocoder";
 import { UserRole } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
@@ -9,7 +10,10 @@ import { stageOf } from "../product/lifecycle";
 
 @Injectable()
 export class CoClientService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly geocoder: CoClientGeocoder,
+  ) {}
 
   async create(createCoClientDto: CreateCoClientDto) {
     const { password, ...data } = createCoClientDto;
@@ -34,7 +38,7 @@ export class CoClientService {
       }
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       let userId: string | undefined;
       if (password && email) {
         const passwordHash = await bcrypt.hash(password, 10);
@@ -65,6 +69,9 @@ export class CoClientService {
         },
       });
     });
+    // Address typed but no position chosen on the map → found on the server.
+    this.geocoder.locateLater(created.id);
+    return created;
   }
 
   async findAll(query: CoClientQueryDto): Promise<PaginatedResponse<any>> {
@@ -221,7 +228,7 @@ export class CoClientService {
   }
 
   async update(id: string, dto: UpdateCoClientDto) {
-    await this.findOne(id);
+    const before = await this.findOne(id);
     if (dto.phoneNumber) {
       const same = await this.prisma.coClient.findFirst({ where: { phoneNumber: dto.phoneNumber, NOT: { id } }, select: { id: true } });
       if (same) throw new ConflictException("Un autre déposant utilise déjà ce numéro de téléphone.");
@@ -231,20 +238,30 @@ export class CoClientService {
       const same = await this.prisma.coClient.findFirst({ where: { email, NOT: { id } }, select: { id: true } });
       if (same) throw new ConflictException("Un autre déposant utilise déjà cet email.");
     }
-    return this.prisma.coClient.update({
+    // New address without a new map position: the old pin would be wrong → cleared, then found again.
+    const address = dto.address?.trim();
+    const addressChanged = address !== undefined && address !== (before.address ?? "").trim();
+    const noNewPosition = dto.lat == null || dto.lng == null;
+    const position = noNewPosition
+      ? addressChanged
+        ? { lat: null, lng: null }
+        : {}
+      : { lat: dto.lat, lng: dto.lng };
+    const updated = await this.prisma.coClient.update({
       where: { id },
       data: {
         firstName: dto.firstName,
         lastName: dto.lastName,
         phoneNumber: dto.phoneNumber,
         address: dto.address,
-        lat: dto.lat,
-        lng: dto.lng,
+        ...position,
         RIB: dto.RIB,
         gender: dto.gender,
         email,
       },
     });
+    this.geocoder.locateLater(id);
+    return updated;
   }
 
   async remove(id: string) {

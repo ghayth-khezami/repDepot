@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { geoSearch } from '../../lib/geo';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
@@ -56,7 +57,7 @@ function useAllPages<T>(load: (args: StatsQueryParams) => Promise<MapPage<T>>, a
 
 /* ───────────── Geocoding (cached on this device, Nominatim 1 req/s) ───────────── */
 
-const GEO_KEY = 'bd-geo-cache-v1';
+const GEO_KEY = 'bd-geo-cache-v2';
 function readGeo(): Record<string, [number, number] | null> {
   try {
     return JSON.parse(localStorage.getItem(GEO_KEY) || '{}');
@@ -77,11 +78,9 @@ function useGeocode(addresses: string[]) {
       for (const addr of todo) {
         if (cancelled) return;
         try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(`${addr}, Tunisia`)}`, { headers: { 'Accept-Language': 'fr' } });
-          const json = await res.json();
-          const lat = parseFloat(json?.[0]?.lat);
-          const lon = parseFloat(json?.[0]?.lon);
-          cache.current[addr] = Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
+          // Through the API's geocoder (timeouts, fallback, cache, rate limit handled on the server).
+          const [hit] = await geoSearch(addr);
+          cache.current[addr] = hit ? [hit.lat, hit.lng] : null;
           try {
             localStorage.setItem(GEO_KEY, JSON.stringify(cache.current));
           } catch {
@@ -89,9 +88,8 @@ function useGeocode(addresses: string[]) {
           }
           if (!cancelled) tick((t) => t + 1);
         } catch {
-          /* offline: try again next time */
+          /* offline / geocoder down: try again next time */
         }
-        await new Promise((r) => setTimeout(r, 1100));
       }
     })();
     return () => {

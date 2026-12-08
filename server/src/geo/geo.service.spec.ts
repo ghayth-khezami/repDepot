@@ -44,3 +44,33 @@ describe("GeoService", () => {
     await expect(new GeoService().search("Sfax")).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });
+
+describe("CoClientGeocoder", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { CoClientGeocoder } = require("./co-client-geocoder");
+  const hit = { label: "Ariana", hint: "", lat: 36.86, lng: 10.19 };
+
+  it("saves the position found for a typed address, only if none was chosen meanwhile", async () => {
+    const prisma = {
+      coClient: {
+        findUnique: jest.fn().mockResolvedValue({ address: "Cité Ennasr, Ariana", lat: null, lng: null }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const geo = { search: jest.fn().mockResolvedValue([hit]) };
+    expect(await new CoClientGeocoder(geo, prisma).locate("c1")).toBe(true);
+    expect(geo.search).toHaveBeenCalledWith("Cité Ennasr, Ariana");
+    expect(prisma.coClient.updateMany).toHaveBeenCalledWith({
+      where: { id: "c1", address: "Cité Ennasr, Ariana", OR: [{ lat: null }, { lng: null }] },
+      data: { lat: 36.86, lng: 10.19 },
+    });
+  });
+
+  it("never overwrites a position picked on the map", async () => {
+    const prisma = { coClient: { findUnique: jest.fn().mockResolvedValue({ address: "La Marsa", lat: 36.8, lng: 10.3 }), updateMany: jest.fn() } };
+    const geo = { search: jest.fn() };
+    expect(await new CoClientGeocoder(geo, prisma).locate("c1")).toBe(false);
+    expect(geo.search).not.toHaveBeenCalled();
+    expect(prisma.coClient.updateMany).not.toHaveBeenCalled();
+  });
+});

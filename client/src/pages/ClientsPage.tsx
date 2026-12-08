@@ -15,6 +15,8 @@ import {
   Button,
   EmptyState,
   Fab,
+  FIT_AREA,
+  FIT_PAGE,
   InfiniteSentinel,
   ListRow,
   PageHeader,
@@ -25,6 +27,7 @@ import {
   Skeleton,
   TextField,
   useDesktopPager,
+  useFitGrid,
   useIsDesktop,
 } from '../components/ui';
 import { ORDER_STATUS } from '../features/commands/CommandsList';
@@ -52,13 +55,14 @@ export default function ClientsPage() {
   const rows = useMemo(() => pages.flatMap((p) => p.data), [pages]);
   const total = pages[0]?.meta?.total;
   const isDesktop = useIsDesktop();
+  const fit = useFitGrid({ cols: (w) => (w >= 980 ? 3 : w >= 640 ? 2 : 1), minRowHeight: 76, gap: 8 });
   const pager = useDesktopPager({
     items: rows,
     total,
     hasNextPage: !!feed.hasNextPage,
     isFetchingNextPage: feed.isFetchingNextPage,
     fetchNextPage: () => void feed.fetchNextPage(),
-    pageSize: 30,
+    pageSize: fit.pageSize,
     resetKey: search,
   });
   const visible = isDesktop ? pager.pageItems : rows;
@@ -100,14 +104,26 @@ export default function ClientsPage() {
     });
 
   return (
-    <div className="bd-ui w-full pb-24">
-      <PageHeader eyebrow="Boutique" title="Clients" subtitle="Les acheteurs et leurs commandes" />
+    <div className={cn('bd-ui w-full pb-24', FIT_PAGE)}>
+      <PageHeader
+        eyebrow="Boutique"
+        title="Clients"
+        subtitle="Les acheteurs et leurs commandes"
+        actions={
+          isDesktop ? (
+            <div className="flex flex-[2.6] items-center gap-2">
+              <SearchBar value={q} onChange={setQ} placeholder="Nom, email ou téléphone" className="min-w-0 flex-1" />
+              <button type="button" onClick={() => setForm('new')} className="bd-focus inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink">
+                <UserPlus size={18} aria-hidden /> Nouveau client
+              </button>
+            </div>
+          ) : undefined
+        }
+      />
 
-      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
-        <SearchBar value={q} onChange={setQ} placeholder="Nom, email ou téléphone" />
-      </div>
+      {isDesktop ? null : <SearchBar value={q} onChange={setQ} placeholder="Nom, email ou téléphone" />}
 
-      <div className="mb-2 mt-4 flex items-center justify-between gap-2">
+      <div className="mb-2 mt-4 flex items-center justify-between gap-2 md:mt-0 md:shrink-0">
         <p className="text-sm font-bold text-bd-muted tabular-nums">{total != null ? `${total} client${total > 1 ? 's' : ''}` : ' '}</p>
         <div className="flex gap-2">
           <button
@@ -129,10 +145,13 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      {feed.isLoading ? (
-        <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[72px]" />)}</div>
-      ) : rows.length ? (
-        <ul className={cn('grid grid-cols-1 gap-2 transition-opacity lg:grid-cols-2 2xl:grid-cols-3', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
+      {isDesktop ? (
+        <>
+          <div ref={fit.ref} className={FIT_AREA}>
+            {feed.isLoading || (pager.loading && !pager.pageItems.length) ? (
+              <div className="grid" style={fit.style}>{Array.from({ length: fit.pageSize }, (_, i) => <Skeleton key={i} className="h-full" />)}</div>
+            ) : rows.length ? (
+              <ul className={cn('grid transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')} style={fit.style}>
           {visible.map((c) => (
             <ListRow
               key={c.id}
@@ -160,12 +179,48 @@ export default function ClientsPage() {
               }
             />
           ))}
-          <li className="col-span-full list-none">
-            {isDesktop ? (
-              <Pager page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
+              </ul>
             ) : (
-              <InfiniteSentinel onReach={() => feed.hasNextPage && !feed.isFetchingNextPage && void feed.fetchNextPage()} disabled={!feed.hasNextPage} loading={feed.isFetchingNextPage} />
+        <EmptyState icon={Users} title={search ? 'Aucun client trouvé' : 'Aucun client pour le moment'}>
+          {search ? `Rien ne correspond à « ${search} ».` : 'Les clients sont créés avec leurs commandes, ou ajoutez-en un ici.'}
+        </EmptyState>
             )}
+          </div>
+          <Pager className="shrink-0" page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
+        </>
+      ) : feed.isLoading ? (
+        <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[72px]" />)}</div>
+      ) : rows.length ? (
+        <ul className={cn('grid grid-cols-1 gap-2 transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
+          {visible.map((c) => (
+            <ListRow
+              key={c.id}
+              onClick={() => setViewId(c.id)}
+              thumb={<span className="text-base font-black text-bd-violet-strong">{initials(c)}</span>}
+              title={`${c.firstName} ${c.lastName}`}
+              subtitle={
+                <>
+                  <span className="tabular-nums">{fmtPhone(c.phoneNumber)}</span>
+                  <span className="min-w-0 max-w-full truncate before:mr-1.5 before:content-['·']">{c.email}</span>
+                </>
+              }
+              trailing={
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setForm(c)}
+                    aria-label={`Modifier ${c.firstName}`}
+                    title="Modifier"
+                    className="bd-focus flex h-10 w-10 items-center justify-center rounded-xl bg-bd-lilac/60 text-bd-violet-strong active:scale-90"
+                  >
+                    <Pencil size={17} aria-hidden />
+                  </button>
+                </div>
+              }
+            />
+          ))}
+          <li className="list-none">
+            <InfiniteSentinel onReach={() => feed.hasNextPage && !feed.isFetchingNextPage && void feed.fetchNextPage()} disabled={!feed.hasNextPage} loading={feed.isFetchingNextPage} />
           </li>
         </ul>
       ) : (
@@ -174,7 +229,7 @@ export default function ClientsPage() {
         </EmptyState>
       )}
 
-      <Fab icon={UserPlus} label="Nouveau client" onClick={() => setForm('new')} />
+      <Fab icon={UserPlus} label="Nouveau client" onClick={() => setForm('new')} mobileOnly />
 
       {viewClient ? (
         <ClientSheet

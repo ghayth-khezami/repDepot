@@ -82,7 +82,7 @@ jest.setTimeout(30_000);
 describe("DepotService.create", () => {
   it("creates déposant + contract + products with server-side refs and millime split", async () => {
     const { prisma, db } = makePrisma();
-    const service = new DepotService(prisma, siteSettings);
+    const service = new DepotService(prisma, siteSettings, { locateLater: jest.fn() } as any);
     const res = await service.create(
       baseDto([
         { name: "Poussette", price: 320, commissionPercent: 25, categoryId: CAT },
@@ -104,7 +104,7 @@ describe("DepotService.create", () => {
 
   it("still produces a contract with a tracking token when articles are skipped", async () => {
     const { prisma, db } = makePrisma();
-    const service = new DepotService(prisma, siteSettings);
+    const service = new DepotService(prisma, siteSettings, { locateLater: jest.fn() } as any);
     const res = await service.create(baseDto([]));
     expect(res.items).toEqual([]);
     expect(res.trackingToken).toBeTruthy();
@@ -115,14 +115,14 @@ describe("DepotService.create", () => {
 
   it("rejects a duplicate phone with the existing déposant (409)", async () => {
     const { prisma } = makePrisma();
-    const service = new DepotService(prisma, siteSettings);
+    const service = new DepotService(prisma, siteSettings, { locateLater: jest.fn() } as any);
     await service.create(baseDto([]));
     await expect(service.create(baseDto([]))).rejects.toBeInstanceOf(ConflictException);
   });
 
   it("reuses an existing déposant and continues their ref counter", async () => {
     const { prisma } = makePrisma();
-    const service = new DepotService(prisma, siteSettings);
+    const service = new DepotService(prisma, siteSettings, { locateLater: jest.fn() } as any);
     const first = await service.create(baseDto([{ name: "A", price: 10, commissionPercent: 25, categoryId: CAT }]));
     const second = await service.create({
       deposantId: first.deposant.id,

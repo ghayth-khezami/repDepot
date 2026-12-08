@@ -199,7 +199,17 @@ export default function LocationPicker({
             {searching ? <Loader2 size={16} className="shrink-0 animate-spin text-bd-violet" aria-hidden /> : <Search size={16} className="shrink-0 text-bd-violet" aria-hidden />}
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                const text = e.target.value;
+                setQuery(text);
+                // What is typed is the address right away: if the search is slow or offline, the form can
+                // still go on and the server finds the position from this text after the save.
+                if (text.trim().length >= 3) {
+                  reverseCtrl.current?.abort();
+                  setResolving(false);
+                  onChange({ address: text.trim(), lat: null, lng: null });
+                }
+              }}
               onFocus={() => places.length && setOpen(true)}
               onBlur={() => window.setTimeout(() => setOpen(false), 150)}
               onKeyDown={(e) => {
@@ -297,6 +307,8 @@ export default function LocationPicker({
               <span className="inline-flex items-center gap-1">
                 <Check size={13} aria-hidden /> Position enregistrée · glissez pour ajuster
               </span>
+            ) : value.address ? (
+              'Adresse saisie · position trouvée automatiquement (ou touchez la carte)'
             ) : (
               'Touchez la carte pour placer le déposant'
             )}
@@ -313,7 +325,7 @@ export default function LocationPicker({
         </div>
       </div>
 
-      {/* The address printed on the contract: always the chosen place (no free typing). */}
+      {/* The address printed on the contract: the chosen place, or what was typed in the search. */}
       <div className={cn('flex min-h-[48px] items-center gap-2 rounded-2xl border px-3 py-2', error ? 'border-bd-danger bg-rose-50 dark:bg-rose-500/10' : value.address ? 'border-bd-violet/30 bg-bd-lilac/40' : 'border-dashed border-bd-line/30 bg-bd-surface')}>
         {resolving ? (
           <Loader2 size={18} className="shrink-0 animate-spin text-bd-violet" aria-hidden />
@@ -322,6 +334,11 @@ export default function LocationPicker({
         )}
         <span className={cn('min-w-0 flex-1 text-sm font-bold', value.address ? 'text-bd-ink' : 'text-bd-muted')}>
           {value.address || 'Aucune adresse : cherchez un lieu ou touchez la carte'}
+          {value.address && !hasPos ? (
+            <span className="mt-0.5 block text-[11px] font-semibold text-bd-muted">
+              {searching ? 'Recherche du lieu… vous pouvez continuer, ' : ''}la position sera trouvée d'après cette adresse à l'enregistrement.
+            </span>
+          ) : null}
         </span>
       </div>
       {error ? <p className="text-xs font-bold text-bd-danger">{error}</p> : null}

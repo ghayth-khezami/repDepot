@@ -10,12 +10,13 @@ import { cn } from '../../lib/cn';
 import type { Product } from '../../types';
 
 /** "Vendu le 08/12/2026" under the price of a sold article. */
-export function SoldDate({ soldAt, className }: { soldAt?: string | null; className?: string }) {
+export function SoldDate({ soldAt, className, short }: { soldAt?: string | null; className?: string; /** "27/11/26" only (tight cards). */ short?: boolean }) {
   if (!soldAt) return null;
+  const d = new Date(soldAt);
   return (
-    <p className={cn('flex items-center gap-1 font-extrabold text-bd-success', className)} title="Date de vente">
+    <p className={cn('flex items-center gap-1 font-extrabold text-bd-success', className)} title={`Vendu le ${d.toLocaleDateString('fr-FR')}`}>
       <CalendarCheck size={13} aria-hidden className="shrink-0" />
-      <span className="truncate">Vendu le {new Date(soldAt).toLocaleDateString('fr-FR')}</span>
+      <span className="truncate">{short ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }) : `Vendu le ${d.toLocaleDateString('fr-FR')}`}</span>
     </p>
   );
 }
@@ -35,6 +36,7 @@ export function SiteBadge({ published, className }: { published?: boolean; class
 export default function ProductGridCard({
   p,
   compact,
+  fill,
   selecting,
   selected,
   onOpen,
@@ -44,6 +46,8 @@ export default function ProductGridCard({
   p: Product;
   /** Phone: 2 per row, smaller texts. */
   compact?: boolean;
+  /** Desktop page grid: the card takes its grid cell's height (the photo shrinks), compact texts. */
+  fill?: boolean;
   selecting: boolean;
   selected: boolean;
   onOpen: () => void;
@@ -54,6 +58,73 @@ export default function ProductGridCard({
   const missing = missingOf(p);
   const photos = (p.photos ?? []).map((ph) => uploadUrl(ph.photoDoc));
   const open = () => (selecting ? onToggle() : onOpen());
+
+  if (fill) {
+    return (
+      <li
+        className={cn(
+          'bd-anim-fade-up group flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border bg-bd-surface shadow-card transition hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(76,29,149,0.14)]',
+          selecting && selected ? 'border-bd-violet ring-4 ring-bd-violet/20' : 'border-bd-line/10',
+        )}
+      >
+        <div role="button" tabIndex={0} onClick={open} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open())} className="bd-focus relative min-h-0 flex-1 cursor-pointer">
+          <PhotoCarousel
+            photos={photos}
+            alt={p.productName}
+            className="h-full w-full bg-bd-lilac/50"
+            imgClassName="transition duration-500 group-hover:scale-105"
+            empty={<Package size={32} aria-hidden className="absolute inset-0 m-auto text-bd-violet/50" />}
+          />
+          {selecting ? (
+            <span className={cn('absolute right-2 top-2 z-[1] flex h-7 w-7 items-center justify-center rounded-lg border-2 shadow', selected ? 'border-bd-violet bg-bd-violet text-white' : 'border-white bg-white/80')}>
+              {selected ? <Check size={16} strokeWidth={3} aria-hidden /> : null}
+            </span>
+          ) : null}
+          <span className={cn('absolute left-2 top-2 rounded-full bg-bd-surface/95 px-2 py-0.5 text-[10px] font-extrabold shadow', p.isDepot ? 'text-bd-violet-strong' : 'text-bd-pink-strong')}>
+            {p.isDepot ? 'Dépôt' : 'Achat'}
+          </span>
+          <span
+            title={p.isPublished ? 'Visible sur le site' : 'Non publié sur le site'}
+            aria-label={p.isPublished ? 'En ligne' : 'Hors ligne'}
+            className={cn('absolute bottom-2 right-2 z-[1] flex h-6 w-6 items-center justify-center rounded-full shadow', p.isPublished ? 'bg-emerald-100 text-emerald-700' : 'bg-white/90 text-gray-500', selecting && 'hidden')}
+          >
+            {p.isPublished ? <Globe size={12} aria-hidden /> : <EyeOff size={12} aria-hidden />}
+          </span>
+          {missing.length && stageFrom(p) === 'EN_VENTE' ? <MissingBadge missing={missing} compact className="absolute bottom-2 left-2 z-[1]" /> : null}
+        </div>
+        <div className="flex shrink-0 flex-col gap-0.5 px-2.5 pb-2 pt-1.5">
+          <button type="button" onClick={open} className="bd-focus min-w-0 rounded text-left">
+            <span className="block truncate text-[10px] font-extrabold uppercase tracking-wide text-bd-muted">
+              {p.ref ?? ''}
+              {p.depositRequest?.contractNumber ? ` · ${p.depositRequest.contractNumber}` : ''}
+            </span>
+            <span className="block truncate text-[13px] font-extrabold leading-tight text-bd-ink" title={p.productName}>
+              {p.productName}
+            </span>
+          </button>
+          <div className="flex items-center justify-between gap-1">
+            <p className="whitespace-nowrap text-[14px] font-black tabular-nums text-bd-ink">{formatTnd(toMillimes(p.PrixVente))}</p>
+            {p.status === 'VENDU' ? <SoldDate soldAt={p.soldAt} short className="min-w-0 text-[11px]" /> : null}
+          </div>
+          <div className="flex items-center gap-0.5">
+            <StageControl productId={p.id} stage={stageFrom(p)} isDepot={p.isDepot} inOrder={!!orderStatus} size="sm" />
+            <OrderBadge status={orderStatus} />
+            <span className="flex-1" />
+            <HeartButton productId={p.id} name={p.productName} className="h-8 w-8" />
+            <button
+              type="button"
+              aria-label={`Étiquette code-barres de ${p.productName}`}
+              title="Étiquette code-barres"
+              onClick={onLabels}
+              className="bd-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-bd-violet hover:bg-bd-lilac/60"
+            >
+              <Barcode size={16} aria-hidden />
+            </button>
+          </div>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li

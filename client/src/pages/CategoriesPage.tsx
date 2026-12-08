@@ -7,7 +7,8 @@ import SubSubCategoriesPanel from '../components/SubSubCategoriesPanel';
 import CropImageModal from '../components/CropImageModal';
 import { Category, CreateCategoryDto, UpdateCategoryDto } from '../types';
 import { Edit, FolderTree, Trash2, Layers, Plus } from 'lucide-react';
-import { EmptyState, Fab, InfiniteSentinel, ListRow, PageHeader, Pager, SearchBar, SegmentedFilter, Skeleton, useDesktopPager, useIsDesktop } from '../components/ui';
+import { EmptyState, Fab, FIT_AREA, FIT_PAGE, InfiniteSentinel, ListRow, PageHeader, Pager, SearchBar, SegmentedFilter, Skeleton, useDesktopPager, useFitGrid, useIsDesktop } from '../components/ui';
+import { cn } from '../lib/cn';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { uploadUrl } from '../lib/apiBase';
 import { useToast } from '../context/ToastContext';
@@ -122,8 +123,10 @@ const CategoriesPage = () => {
 
   const rows = data?.data ?? [];
   const isDesktop = useIsDesktop();
+  const fit = useFitGrid({ cols: (w) => (w >= 1300 ? 5 : w >= 1000 ? 4 : 3), minRowHeight: 200, gap: 14 });
   const pager = useDesktopPager({
     items: rows,
+    pageSize: fit.pageSize,
     total: infinite.total,
     hasNextPage: infinite.hasNextPage,
     isFetchingNextPage: infinite.isFetchingNextPage,
@@ -137,10 +140,10 @@ const CategoriesPage = () => {
   };
 
   return (
-    <div className="category-admin space-y-4">
-      <div className="bd-ui">
+    <div className={cn('category-admin space-y-4', tab === 'categories' && cn(FIT_PAGE, 'md:space-y-0'))}>
+      <div className="bd-ui md:shrink-0">
         <PageHeader eyebrow="Catalogue" title="Catégories" subtitle="Rayons, sous-catégories et familles" />
-        <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
+        <div className={cn('space-y-3', tab === 'categories' ? 'md:flex md:items-center md:gap-3 md:space-y-0' : 'md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150')}>
           <SegmentedFilter<'categories' | 'subcategories' | 'subsubcategories'>
             label="Niveau"
             value={tab}
@@ -152,7 +155,7 @@ const CategoriesPage = () => {
             ]}
           />
           {tab === 'categories' ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 md:flex-1">
               <SearchBar value={q} onChange={setQ} placeholder="Rechercher une catégorie" className="flex-1" />
               <button type="button" onClick={openAdd} className="bd-focus hidden min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink md:inline-flex">
                 <Plus size={18} aria-hidden /> Nouvelle catégorie
@@ -163,22 +166,23 @@ const CategoriesPage = () => {
       </div>
 
       {tab === 'categories' ? (
-        <div className="bd-ui pb-24">
-          <p className="mb-2 text-sm font-bold text-bd-muted tabular-nums">{infinite.total != null ? `${infinite.total} catégorie${infinite.total > 1 ? 's' : ''}` : ' '}</p>
+        <div className={cn('bd-ui pb-24', 'md:flex md:min-h-0 md:flex-1 md:flex-col md:pb-0')}>
+          <p className="mb-2 text-sm font-bold text-bd-muted tabular-nums md:mt-3 md:shrink-0">{infinite.total != null ? `${infinite.total} catégorie${infinite.total > 1 ? 's' : ''}` : ' '}</p>
           {isLoading ? (
             <div className="grid gap-2 md:grid-cols-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[76px] md:h-56" />)}</div>
           ) : rows.length ? (
-            <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+            <div ref={isDesktop ? fit.ref : undefined} className={FIT_AREA}>
+            <ul className={cn('grid gap-2', !isDesktop && 'grid-cols-1')} style={isDesktop ? fit.style : undefined}>
               {visible.map((row) =>
                 isDesktop ? (
-                  <li key={row.id} className="bd-anim-fade-up group flex flex-col overflow-hidden rounded-3xl border border-bd-line/10 bg-bd-surface shadow-card transition hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,29,149,0.16)]">
-                    <button type="button" onClick={() => setSubsModalId(row.id)} className="bd-focus flex aspect-[16/9] w-full items-center justify-center overflow-hidden bg-bd-lilac/50 text-bd-violet">
+                  <li key={row.id} className="bd-anim-fade-up group flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-bd-line/10 bg-bd-surface shadow-card transition hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,29,149,0.16)]">
+                    <button type="button" onClick={() => setSubsModalId(row.id)} className="bd-focus flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-bd-lilac/50 text-bd-violet">
                       {thumbOf(row)}
                     </button>
-                    <div className="flex flex-1 flex-col gap-1 p-4">
+                    <div className="flex shrink-0 flex-col gap-1 p-3">
                       <p className="truncate text-[15px] font-extrabold text-bd-ink">{row.categoryName}</p>
-                      <p className="line-clamp-2 min-h-[2.5em] text-xs font-semibold text-bd-muted">{row.description || 'Sans description'}</p>
-                      <div className="mt-auto flex items-center gap-1 pt-2">
+                      <p className="truncate text-xs font-semibold text-bd-muted">{row.description || 'Sans description'}</p>
+                      <div className="mt-auto flex items-center gap-1 pt-1">
                         <button type="button" onClick={() => setSubsModalId(row.id)} className="bd-focus inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-bd-lilac/70 text-sm font-extrabold text-bd-violet-strong">
                           <Layers size={16} aria-hidden /> Sous-catégories
                         </button>
@@ -204,20 +208,22 @@ const CategoriesPage = () => {
                   />
                 ),
               )}
-              <li className="col-span-full list-none">
-                {isDesktop ? (
-                  <Pager page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
-                ) : (
+              {isDesktop ? null : (
+                <li className="list-none">
                   <InfiniteSentinel onReach={() => infinite.hasNextPage && !infinite.isFetchingNextPage && infinite.fetchNextPage()} disabled={!infinite.hasNextPage} loading={infinite.isFetchingNextPage} />
-                )}
-              </li>
+                </li>
+              )}
             </ul>
+            </div>
           ) : (
             <EmptyState icon={FolderTree} title={search ? 'Aucune catégorie trouvée' : 'Aucune catégorie pour le moment'}>
               {search ? `Rien ne correspond à « ${search} ».` : 'Créez votre premier rayon.'}
             </EmptyState>
           )}
-          <Fab icon={Plus} label="Catégorie" onClick={openAdd} />
+          {isDesktop && rows.length ? (
+            <Pager className="shrink-0" page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
+          ) : null}
+          <Fab icon={Plus} label="Catégorie" onClick={openAdd} mobileOnly />
         </div>
       ) : tab === 'subcategories' ? (
         <SubCategoriesPanel />

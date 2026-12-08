@@ -10,7 +10,7 @@ const HIDE_KEY = 'bd-products-todo-hidden';
  * « À compléter » guide at the top of Produits: how many products for sale have no photo, no
  * surcharge, no sub-category. Each count filters the list on those products.
  */
-export default function ProductsTodoGuide({ active, onPick }: { active: MissingKey | null; onPick: (k: MissingKey | null) => void }) {
+export default function ProductsTodoGuide({ active, onPick, inline }: { active: MissingKey | null; onPick: (k: MissingKey | null) => void; /** Desktop: one slim line (the list keeps the space). */ inline?: boolean }) {
   const { data } = useGetProductsTodoQuery();
   const [hidden, setHidden] = useState(() => {
     try {
@@ -20,6 +20,51 @@ export default function ProductsTodoGuide({ active, onPick }: { active: MissingK
     }
   });
   if (!data || (hidden && !active)) return null;
+
+  const hide = () => {
+    setHidden(true);
+    onPick(null);
+    try {
+      sessionStorage.setItem(HIDE_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  };
+
+  if (inline) {
+    if (!data.total) return null;
+    return (
+      <section aria-label="Produits à compléter" className="bd-anim-pop flex w-max min-w-full items-center gap-2 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-orange-50 py-1 pl-2 pr-1 dark:from-amber-500/10 dark:to-orange-500/10">
+        <span className="bd-missing flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-xs font-black text-amber-950">!</span>
+        <span className="shrink-0 text-xs font-black text-amber-900 dark:text-amber-100">{data.total} à compléter</span>
+        {(Object.keys(MISSING_META) as MissingKey[]).map((k) => {
+          const n = data[k];
+          const { label, icon: Icon } = MISSING_META[k];
+          const on = active === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={!n}
+              onClick={() => onPick(on ? null : k)}
+              aria-pressed={on}
+              title={`${label} : afficher ces produits`}
+              className={cn(
+                'bd-focus inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-xl px-2 text-xs font-extrabold transition disabled:opacity-50',
+                on ? 'bg-amber-500 text-white' : 'bg-white/80 text-amber-950 hover:bg-white dark:bg-white/10 dark:text-amber-100',
+              )}
+            >
+              <Icon size={14} aria-hidden /> <span className="hidden xl:inline">{label}</span>
+              <span className={cn('rounded-full px-1.5 text-[11px] font-black tabular-nums', on ? 'bg-white/25' : 'bg-amber-200 text-amber-900')}>{n}</span>
+            </button>
+          );
+        })}
+        <button type="button" onClick={hide} aria-label="Masquer le guide" className="bd-focus shrink-0 rounded-full p-1 text-amber-800/70 hover:bg-amber-100 dark:text-amber-200/70">
+          <X size={14} aria-hidden />
+        </button>
+      </section>
+    );
+  }
 
   if (!data.total) {
     return (
@@ -33,15 +78,7 @@ export default function ProductsTodoGuide({ active, onPick }: { active: MissingK
     <section aria-label="Produits à compléter" className="bd-anim-pop relative mt-3 overflow-hidden rounded-3xl border border-amber-300/60 bg-gradient-to-br from-amber-50 to-orange-50 p-4 dark:from-amber-500/10 dark:to-orange-500/10">
       <button
         type="button"
-        onClick={() => {
-          setHidden(true);
-          onPick(null);
-          try {
-            sessionStorage.setItem(HIDE_KEY, '1');
-          } catch {
-            /* ignore */
-          }
-        }}
+        onClick={hide}
         aria-label="Masquer le guide"
         className="bd-focus absolute right-2 top-2 rounded-full p-1.5 text-amber-800/70 hover:bg-amber-100 dark:text-amber-200/70"
       >

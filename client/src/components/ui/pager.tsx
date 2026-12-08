@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
@@ -13,6 +13,54 @@ export function useIsDesktop() {
     return () => m.removeEventListener('change', on);
   }, []);
   return desktop;
+}
+
+/**
+ * Desktop list pages fill exactly the screen (no page scroll): header + filters on top, the items area
+ * takes the rest, pagination centred under it. Put on the page root.
+ */
+export const FIT_PAGE = 'md:flex md:h-[calc(100dvh-6rem)] md:flex-col md:pb-0';
+/** The items area inside a FIT_PAGE root (measured by useFitGrid). */
+export const FIT_AREA = 'md:min-h-0 md:flex-1';
+
+/**
+ * How many items fit in the measured area: columns from its width, rows from its height
+ * (or a fixed number of rows: the cards then shrink to fit). pageSize = cols × rows.
+ */
+export function useFitGrid<E extends HTMLElement = HTMLDivElement>({
+  cols,
+  minRowHeight = 72,
+  gap = 12,
+  rows: fixedRows,
+  fallback = 12,
+}: {
+  cols: (width: number) => number;
+  minRowHeight?: number;
+  gap?: number;
+  rows?: number;
+  fallback?: number;
+}) {
+  // Callback ref: measures the element whenever it appears (lists rendered after loading too).
+  const [el, ref] = useState<E | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    if (!el) return;
+    const measure = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  const ready = size.w > 0 && size.h > 0;
+  const c = ready ? Math.max(1, cols(size.w)) : 1;
+  const r = fixedRows ?? (ready ? Math.max(1, Math.floor((size.h + gap) / (minRowHeight + gap))) : 1);
+  const style: CSSProperties = {
+    gridTemplateColumns: `repeat(${c}, minmax(0, 1fr))`,
+    gridTemplateRows: `repeat(${r}, minmax(0, 1fr))`,
+    gap,
+    height: '100%',
+  };
+  return { ref, cols: c, rows: r, pageSize: ready ? c * r : fallback, ready, style };
 }
 
 /**
@@ -64,16 +112,12 @@ function pagesToShow(page: number, total: number): Array<number | '…'> {
 
 /** "1 2 … 9" pagination bar with the result range. */
 export function Pager({ page, totalPages, total, pageSize, loading, onPage, className }: { page: number; totalPages: number; total: number; pageSize: number; loading?: boolean; onPage: (p: number) => void; className?: string }) {
-  if (total <= pageSize) return total ? <p className={cn('py-3 text-center text-sm font-bold text-bd-muted', className)}>{total} résultat{total > 1 ? 's' : ''}</p> : null;
+  if (total <= pageSize) return total ? <p className={cn('py-2 text-center text-sm font-bold text-bd-muted', className)}>{total} résultat{total > 1 ? 's' : ''}</p> : null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
   const btn = 'bd-focus flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2 text-sm font-extrabold transition disabled:opacity-40';
   return (
-    <nav aria-label="Pagination" className={cn('flex flex-wrap items-center justify-between gap-3 py-4', className)}>
-      <p className="text-sm font-bold text-bd-muted tabular-nums">
-        {from}–{to} sur {total}
-        {loading ? <Loader2 size={14} className="ml-2 inline animate-spin" aria-label="Chargement" /> : null}
-      </p>
+    <nav aria-label="Pagination" className={cn('flex flex-col items-center justify-center gap-1 py-2', className)}>
       <div className="flex items-center gap-1">
         <button type="button" className={cn(btn, 'border border-bd-line/15 bg-bd-surface text-bd-ink')} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Page précédente">
           <ChevronLeft size={18} aria-hidden />
@@ -97,6 +141,10 @@ export function Pager({ page, totalPages, total, pageSize, loading, onPage, clas
           <ChevronRight size={18} aria-hidden />
         </button>
       </div>
+      <p className="text-xs font-bold text-bd-muted tabular-nums">
+        {from}–{to} sur {total}
+        {loading ? <Loader2 size={12} className="ml-1.5 inline animate-spin" aria-label="Chargement" /> : null}
+      </p>
     </nav>
   );
 }

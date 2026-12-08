@@ -19,7 +19,10 @@ import {
   SegmentedFilter,
   Skeleton,
   useDesktopPager,
+  useFitGrid,
   useIsDesktop,
+  FIT_AREA,
+  FIT_PAGE,
 } from '../../components/ui';
 
 export const ORDER_STATUS: Record<CommandStatus, { label: string; chip: string; dot: string; icon: typeof Check; hint: string }> = {
@@ -102,17 +105,17 @@ export function OrderStatusControl({ command, size = 'md' }: { command: Command;
 
 type Seg = 'all' | 'NOT_DELIVERED' | 'ACCEPTED' | 'DELIVERED' | 'CANCELLED';
 
-function OrderCard({ c, onOpen }: { c: Command; onOpen: (c: Command) => void }) {
+function OrderCard({ c, onOpen, row }: { c: Command; onOpen: (c: Command) => void; /** Desktop page grid: compact horizontal row filling its cell. */ row?: boolean }) {
   const photo = c.commandDetails?.find((d) => d.product?.photos?.[0])?.product?.photos?.[0]?.photoDoc as string | undefined;
   const n = c.commandDetails?.length ?? c.productsNumber;
   const names = (c.commandDetails ?? []).map((d) => d.product?.productName).filter(Boolean).join(', ');
   return (
-    <li className="bd-anim-fade-up flex min-w-0 items-stretch gap-3 rounded-2xl border border-bd-line/10 bg-bd-surface p-2.5 shadow-card md:flex-col md:rounded-3xl md:p-0">
-      <button type="button" onClick={() => onOpen(c)} className="bd-focus relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bd-lilac/50 md:aspect-[4/3] md:h-auto md:w-full md:rounded-none md:rounded-t-3xl">
+    <li className={cn('bd-anim-fade-up flex min-w-0 items-stretch gap-3 rounded-2xl border border-bd-line/10 bg-bd-surface p-2.5 shadow-card', row ? 'h-full min-h-0 items-center' : 'md:flex-col md:rounded-3xl md:p-0')}>
+      <button type="button" onClick={() => onOpen(c)} className={cn('bd-focus relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-bd-lilac/50', row ? 'h-[84px] w-[84px]' : 'md:aspect-[4/3] md:h-auto md:w-full md:rounded-none md:rounded-t-3xl')}>
         {photo ? <img src={uploadUrl(photo)} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span dangerouslySetInnerHTML={{ __html: orderSvg(48) }} />}
         {n > 1 ? <span className="absolute bottom-1 right-1 rounded-full bg-black/60 px-1.5 text-[10px] font-black text-white">{n} art.</span> : null}
       </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 md:p-4 md:pt-1">
+      <div className={cn('flex min-w-0 flex-1 flex-col gap-1', !row && 'md:p-4 md:pt-1')}>
         <button type="button" onClick={() => onOpen(c)} className="bd-focus min-w-0 rounded-lg text-left">
           <span className="block truncate text-[11px] font-extrabold uppercase tracking-wide text-bd-muted">
             #{c.id.slice(0, 8).toUpperCase()} · {new Date(c.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
@@ -142,19 +145,33 @@ export default function CommandsList({ onOpen, onAdd, headerExtra }: { onOpen: (
   const rows = useMemo(() => (pages ?? []).flatMap((p) => p.data), [pages]);
   const meta = pages?.[0]?.meta;
   const isDesktop = useIsDesktop();
-  const pager = useDesktopPager({ items: rows, total: meta?.total, hasNextPage: !!feed.hasNextPage, isFetchingNextPage: feed.isFetchingNextPage, fetchNextPage: () => void feed.fetchNextPage(), resetKey: `${search}|${seg}` });
+  const fit = useFitGrid({ cols: (w) => (w >= 1100 ? 3 : w >= 700 ? 2 : 1), minRowHeight: 118, gap: 10 });
+  const pager = useDesktopPager({ items: rows, total: meta?.total, hasNextPage: !!feed.hasNextPage, isFetchingNextPage: feed.isFetchingNextPage, fetchNextPage: () => void feed.fetchNextPage(), pageSize: fit.pageSize, resetKey: `${search}|${seg}` });
   const visible = isDesktop ? pager.pageItems : rows;
 
   return (
-    <div className="bd-ui w-full pb-24">
-      <PageHeader eyebrow="Ventes" title="Commandes" subtitle="Web, boutique et livraisons" actions={headerExtra} />
-      <div className="space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150">
-        <div className="flex items-center gap-3">
-          <SearchBar value={q} onChange={setQ} placeholder="Client, téléphone, article, adresse ou N°" className="flex-1" />
-          <button type="button" onClick={onAdd} className="bd-focus hidden min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink md:inline-flex">
-            <Plus size={18} aria-hidden /> Nouvelle commande
-          </button>
-        </div>
+    <div className={cn('bd-ui w-full pb-24', FIT_PAGE)}>
+      <PageHeader
+        eyebrow="Ventes"
+        title="Commandes"
+        subtitle={isDesktop ? undefined : 'Web, boutique et livraisons'}
+        actions={
+          isDesktop ? (
+            <div className="flex flex-[3] items-center gap-2">
+              <SearchBar value={q} onChange={setQ} placeholder="Client, téléphone, article, adresse ou N°" className="min-w-0 flex-1" />
+              <button type="button" onClick={onAdd} className="bd-focus inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink">
+                <Plus size={18} aria-hidden /> Nouvelle commande
+              </button>
+              {headerExtra}
+            </div>
+          ) : (
+            headerExtra
+          )
+        }
+      />
+      <div className="space-y-3 md:flex md:shrink-0 md:items-center md:gap-3 md:space-y-0">
+        {isDesktop ? null : <SearchBar value={q} onChange={setQ} placeholder="Client, téléphone, article, adresse ou N°" />}
+        <div className="md:min-w-0 md:flex-1">
         <SegmentedFilter<Seg>
           label="Statut des commandes"
           value={seg}
@@ -167,23 +184,38 @@ export default function CommandsList({ onOpen, onAdd, headerExtra }: { onOpen: (
             { value: 'CANCELLED', label: 'Annulées', count: meta?.counts?.CANCELLED },
           ]}
         />
+        </div>
+      <p className="mb-2 mt-4 text-sm font-bold text-bd-muted tabular-nums md:my-0 md:shrink-0">{meta ? `${meta.total} commande${meta.total > 1 ? 's' : ''}` : ' '}</p>
       </div>
 
-      <p className="mb-2 mt-4 text-sm font-bold text-bd-muted tabular-nums">{meta ? `${meta.total} commande${meta.total > 1 ? 's' : ''}` : ' '}</p>
-
-      {feed.isLoading ? (
-        <div className="grid gap-2 md:grid-cols-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[92px] md:h-72" />)}</div>
+      {isDesktop ? (
+        <>
+          <div ref={fit.ref} className={cn('md:mt-3', FIT_AREA)}>
+            {feed.isLoading || (pager.loading && !pager.pageItems.length) ? (
+              <div className="grid" style={fit.style}>{Array.from({ length: fit.pageSize }, (_, i) => <Skeleton key={i} className="h-full" />)}</div>
+            ) : rows.length ? (
+              <ul className={cn('grid transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')} style={fit.style}>
+                {visible.map((c) => (
+                  <OrderCard key={c.id} c={c} onOpen={onOpen} row />
+                ))}
+              </ul>
+            ) : (
+        <EmptyState icon={ShoppingCart} title={search || seg !== 'all' ? 'Aucune commande pour ces filtres' : 'Aucune commande pour le moment'}>
+          {search ? `Rien ne correspond à « ${search} ».` : 'Les commandes du site et de la boutique apparaîtront ici.'}
+        </EmptyState>
+            )}
+          </div>
+          <Pager className="shrink-0" page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
+        </>
+      ) : feed.isLoading ? (
+        <div className="grid gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[92px]" />)}</div>
       ) : rows.length ? (
-        <ul className={cn('grid grid-cols-1 gap-2 transition-opacity md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
+        <ul className={cn('grid grid-cols-1 gap-2 transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
           {visible.map((c) => (
             <OrderCard key={c.id} c={c} onOpen={onOpen} />
           ))}
-          <li className="col-span-full list-none">
-            {isDesktop ? (
-              <Pager page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
-            ) : (
-              <InfiniteSentinel onReach={() => feed.hasNextPage && !feed.isFetchingNextPage && void feed.fetchNextPage()} disabled={!feed.hasNextPage} loading={feed.isFetchingNextPage} />
-            )}
+          <li className="list-none">
+            <InfiniteSentinel onReach={() => feed.hasNextPage && !feed.isFetchingNextPage && void feed.fetchNextPage()} disabled={!feed.hasNextPage} loading={feed.isFetchingNextPage} />
           </li>
         </ul>
       ) : (
@@ -192,7 +224,7 @@ export default function CommandsList({ onOpen, onAdd, headerExtra }: { onOpen: (
         </EmptyState>
       )}
 
-      <Fab icon={Plus} label="Commande" onClick={onAdd} />
+      <Fab icon={Plus} label="Commande" onClick={onAdd} mobileOnly />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { stageOf } from "../product/lifecycle";
+import { CoClientGeocoder } from "../geo/co-client-geocoder";
 import {
   BadRequestException,
   ConflictException,
@@ -76,6 +77,7 @@ export class DepotService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly siteSettings: SiteSettingsService,
+    private readonly geocoder: CoClientGeocoder,
   ) {}
 
   // ── Déposants ──────────────────────────────────────────────────────────
@@ -524,9 +526,11 @@ export class DepotService {
 
   /** POST /depots — one transaction: déposant (new or reused) + contract + products + refs. */
   async create(dto: CreateDepotDto) {
+    let deposantId: string | undefined;
     const id = await withUniqueRetry(() =>
       this.prisma.$transaction(async (tx) => {
         const deposant = await this.resolveDeposant(tx, dto);
+        deposantId = deposant.id;
         const contract = await tx.depositRequest.create({
           data: {
             coClientId: deposant.id,
@@ -550,6 +554,8 @@ export class DepotService {
         return contract.id;
       }, TX_OPTIONS),
     );
+    // Address typed but no position picked (e.g. bad connection on the phone) → found on the server.
+    this.geocoder.locateLater(deposantId);
     return this.getContract(id);
   }
 

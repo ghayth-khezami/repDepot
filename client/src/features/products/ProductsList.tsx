@@ -43,7 +43,10 @@ import {
   Skeleton,
   Pager,
   useDesktopPager,
+  useFitGrid,
   useIsDesktop,
+  FIT_AREA,
+  FIT_PAGE,
 } from '../../components/ui';
 import { STAGE_META } from './StageControl';
 import LabelPrintSheet, { productLabelTarget, type LabelTarget } from './LabelPrintSheet';
@@ -145,12 +148,15 @@ export default function ProductsList({
   const catFeed = useGetCategoriesFeedInfiniteQuery({ search: pSearch }, { skip: picker !== 'category' });
   const depFeed = useGetCoClientsFeedInfiniteQuery({ search: pSearch }, { skip: picker !== 'deposant' });
   const isDesktop = useIsDesktop();
+  // Desktop: 2 rows of 6 cards (fewer columns on narrow windows) that fill the screen, no page scroll.
+  const fit = useFitGrid({ cols: (w) => (w >= 1000 ? 6 : w >= 760 ? 5 : 4), rows: 2, gap: 12 });
   const pager = useDesktopPager({
     items: products,
     total: meta?.total,
     hasNextPage: !!feed.hasNextPage,
     isFetchingNextPage: feed.isFetchingNextPage,
     fetchNextPage: () => void feed.fetchNextPage(),
+    pageSize: fit.pageSize,
     resetKey: JSON.stringify(args),
   });
 
@@ -169,30 +175,41 @@ export default function ProductsList({
       setBusy(null);
     }
   };
+  const searchAndActions = (
+    <>
+      <SearchBar value={q} onChange={setQ} placeholder="Nom, réf., déposant ou téléphone…" className="min-w-0 flex-1" />
+      <button
+        type="button"
+        onClick={() => {
+          setSelecting((v) => !v);
+          setSelected(new Set());
+        }}
+        aria-pressed={selecting}
+        className={cn('bd-focus inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl px-3 font-extrabold md:px-4', selecting ? 'bg-bd-ink text-white' : 'border border-bd-line/15 bg-bd-surface text-bd-ink')}
+      >
+        <Globe size={18} aria-hidden /> <span className="hidden sm:inline">{selecting ? 'Annuler' : 'Publier'}</span>
+      </button>
+      <button type="button" onClick={onAdd} className="bd-focus hidden min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink md:inline-flex">
+        <Plus size={18} aria-hidden /> Ajouter
+      </button>
+    </>
+  );
   const filterParams = { search: search || undefined, isDepot: args.isDepot, categoryId: category?.id, depositRequestId: lot?.id, stage: stage ?? undefined, coclientId: deposant?.id };
 
   return (
-    <div className="bd-ui w-full pb-24">
-      <PageHeader eyebrow="Catalogue" title="Produits" subtitle="Achats et articles déposés (D-…)" onMore={() => openPicker('actions')} />
+    <div className={cn('bd-ui w-full pb-24', FIT_PAGE)}>
+      <PageHeader
+        eyebrow="Catalogue"
+        title="Produits"
+        subtitle={isDesktop ? undefined : 'Achats et articles déposés (D-…)'}
+        onMore={() => openPicker('actions')}
+        actions={isDesktop ? <div className="flex flex-[2.6] items-center gap-2">{searchAndActions}</div> : undefined}
+      />
 
-      <div className={cn('space-y-3 md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150', selecting && 'max-md:sticky max-md:top-14 max-md:z-20 max-md:-mx-4 max-md:bg-bd-bg/60 max-md:px-4 max-md:pb-3 max-md:backdrop-blur-2xl')}>
-        <div className="flex items-center gap-3">
-          <SearchBar value={q} onChange={setQ} placeholder="Nom, réf., déposant ou téléphone…" className="flex-1" />
-          <button
-            type="button"
-            onClick={() => {
-              setSelecting((v) => !v);
-              setSelected(new Set());
-            }}
-            aria-pressed={selecting}
-            className={cn('bd-focus inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-2xl px-3 font-extrabold md:px-4', selecting ? 'bg-bd-ink text-white' : 'border border-bd-line/15 bg-bd-surface text-bd-ink')}
-          >
-            <Globe size={18} aria-hidden /> <span className="hidden sm:inline">{selecting ? 'Annuler' : 'Publier'}</span>
-          </button>
-          <button type="button" onClick={onAdd} className="bd-focus hidden min-h-[48px] shrink-0 items-center gap-2 rounded-2xl bg-grad-pink-strong px-5 font-extrabold text-white shadow-glow-pink md:inline-flex">
-            <Plus size={18} aria-hidden /> Ajouter
-          </button>
-        </div>
+      <div className={cn('space-y-3 md:shrink-0 md:space-y-2', selecting && 'max-md:sticky max-md:top-14 max-md:z-20 max-md:-mx-4 max-md:bg-bd-bg/60 max-md:px-4 max-md:pb-3 max-md:backdrop-blur-2xl')}>
+        {isDesktop ? null : <div className="flex items-center gap-3">{searchAndActions}</div>}
+        <div className="space-y-3 md:flex md:items-center md:gap-3 md:space-y-0">
+        <div className="md:w-[340px] md:shrink-0">
         <SegmentedFilter<Segment>
           label="Type de produit"
           value={segment}
@@ -203,6 +220,8 @@ export default function ProductsList({
             { value: 'achat', label: 'Achats', count: counts?.achat },
           ]}
         />
+        </div>
+        <div className="min-w-0 md:flex-1">
         <FilterChips>
           <FilterChip icon={Tag} label={category?.label ?? 'Catégorie'} active={!!category} onClick={() => openPicker('category')} onClear={() => setCategory(null)} />
           {lot ? <FilterChip icon={Layers} label={lot.label} active onClick={() => (setLot(null), onClearContract())} onClear={() => (setLot(null), onClearContract())} /> : null}
@@ -210,6 +229,8 @@ export default function ProductsList({
           <FilterChip icon={UserRound} label={deposant?.label ?? 'Déposant'} active={!!deposant} onClick={() => openPicker('deposant')} onClear={() => setDeposant(null)} />
           <FilterChip icon={Globe} label={site === 'yes' ? 'En ligne' : site === 'no' ? 'Hors ligne' : 'Site'} active={!!site} onClick={() => openPicker('site')} onClear={() => setSite(null)} />
         </FilterChips>
+        </div>
+        </div>
         {selecting ? (
           <div className="bd-glass bd-glass-strong bd-anim-fade-up flex flex-wrap items-center gap-2 rounded-2xl border p-2" role="region" aria-label="Publication des produits sélectionnés">
             <span className="px-2 text-sm font-extrabold text-bd-ink">
@@ -241,43 +262,74 @@ export default function ProductsList({
         ) : null}
       </div>
 
-      <ProductsTodoGuide
-        active={missing}
-        onPick={(k) => {
-          setMissing(k);
-          if (k) setStage('EN_VENTE');
-        }}
-      />
+      {isDesktop ? null : (
+        <div className="mt-3 overflow-x-auto [scrollbar-width:none]">
+          <ProductsTodoGuide
+            inline
+            active={missing}
+            onPick={(k) => {
+              setMissing(k);
+              if (k) setStage('EN_VENTE');
+            }}
+          />
+        </div>
+      )}
 
-      <div className="mb-2 mt-4 flex items-center justify-between">
+      <div className="mb-2 mt-4 flex items-center justify-between gap-3 md:mb-2 md:mt-2 md:shrink-0">
+        {isDesktop ? (
+          <div className="min-w-0 flex-1">
+            <ProductsTodoGuide
+              inline
+              active={missing}
+              onPick={(k) => {
+                setMissing(k);
+                if (k) setStage('EN_VENTE');
+              }}
+            />
+          </div>
+        ) : null}
         <p className="text-sm font-bold text-bd-muted tabular-nums">{meta ? `${meta.total} produit${meta.total > 1 ? 's' : ''}` : ' '}</p>
         <button type="button" onClick={() => setSort((s) => (s + 1) % SORTS.length)} className="bd-focus inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-2 text-sm font-extrabold text-bd-ink">
           <ArrowDownUp size={15} aria-hidden /> {SORTS[sort].label}
         </button>
       </div>
 
-      {feed.isLoading ? (
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="aspect-[3/4] rounded-[22px]" />)}</div>
+      {isDesktop ? (
+        <>
+          <div ref={fit.ref} className={FIT_AREA}>
+            {feed.isError ? (
+              <EmptyState icon={Package} title="Impossible de charger les produits" action={<button type="button" onClick={() => void feed.refetch()} className="bd-focus rounded-full bg-grad-pink-strong px-5 py-2.5 font-extrabold text-white">Réessayer</button>} />
+            ) : feed.isLoading || (pager.loading && !pager.pageItems.length) ? (
+              <div className="grid" style={fit.style}>
+                {Array.from({ length: fit.pageSize }, (_, i) => <Skeleton key={i} className="h-full rounded-2xl" />)}
+              </div>
+            ) : products.length ? (
+              <ul className={cn('grid transition-opacity', (pager.loading || (feed.isFetching && !feed.isFetchingNextPage)) && 'opacity-60')} style={fit.style}>
+                {pager.pageItems.map((p) => (
+                  <ProductGridCard
+                    key={p.id}
+                    p={p}
+                    fill
+                    selecting={selecting}
+                    selected={selected.has(p.id)}
+                    onOpen={() => onOpen(p)}
+                    onToggle={() => toggleSel(p.id)}
+                    onLabels={() => setLabelTarget(productLabelTarget(p))}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={Package} title={search || category || lot || stage || deposant || missing ? 'Aucun produit pour ces filtres' : 'Aucun produit pour le moment'}>
+                {search ? `Rien ne correspond à « ${search} ».` : 'Ajoutez un produit ou créez un dépôt.'}
+              </EmptyState>
+            )}
+          </div>
+          <Pager className="shrink-0" page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
+        </>
+      ) : feed.isLoading ? (
+        <div className="grid grid-cols-2 gap-2.5">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="aspect-[3/4] rounded-[22px]" />)}</div>
       ) : feed.isError ? (
         <EmptyState icon={Package} title="Impossible de charger les produits" action={<button type="button" onClick={() => void feed.refetch()} className="bd-focus rounded-full bg-grad-pink-strong px-5 py-2.5 font-extrabold text-white">Réessayer</button>} />
-      ) : products.length && isDesktop ? (
-        <>
-          <ul className={cn('grid grid-cols-2 gap-4 transition-opacity lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5', (pager.loading || (feed.isFetching && !feed.isFetchingNextPage)) && 'opacity-60')}>
-            {pager.pageItems.map((p) => (
-              <ProductGridCard
-                key={p.id}
-                p={p}
-                selecting={selecting}
-                selected={selected.has(p.id)}
-                onOpen={() => onOpen(p)}
-                onToggle={() => toggleSel(p.id)}
-                onLabels={() => setLabelTarget(productLabelTarget(p))}
-              />
-            ))}
-            {pager.loading && !pager.pageItems.length ? [0, 1, 2, 3].map((i) => <li key={i}><Skeleton className="h-72" /></li>) : null}
-          </ul>
-          <Pager page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={(n) => { pager.setPage(n); window.document.querySelector('.bo-page')?.scrollTo({ top: 0, behavior: 'smooth' }); }} />
-        </>
       ) : products.length ? (
         <ul className={cn('grid grid-cols-2 gap-2.5 transition-opacity', feed.isFetching && !feed.isFetchingNextPage && 'opacity-60')}>
           {products.map((p) => (
@@ -301,7 +353,7 @@ export default function ProductsList({
       )}
 
       {!selecting ? (
-        <Fab icon={Plus} label="Ajouter" onClick={onAdd} />
+        <Fab icon={Plus} label="Ajouter" onClick={onAdd} mobileOnly />
       ) : null}
 
       <BottomSheet open={picker === 'site'} onClose={() => setPicker(null)} title="Visibilité sur le site">
