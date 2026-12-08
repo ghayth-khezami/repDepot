@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
-import { Search as SearchIcon } from 'lucide-react';
+import { geoReverse, geoSearch, isAbort } from '../lib/geo';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import { Loader2, Search as SearchIcon } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { orderIcon } from './mapPins';
@@ -56,12 +57,21 @@ const DraggableMarker = ({
 
 const ORDER_ICON = orderIcon();
 
+/** Smoothly recentre the map on a found place (no remount, no flicker). */
+const FlyTo = ({ target }: { target: { pos: [number, number]; n: number } | null }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target.pos, Math.max(map.getZoom(), 15), { duration: 0.8 });
+  }, [map, target]);
+  return null;
+};
+
 const AddressMapSelector = ({ value, onChange, onPositionConfirm, marker = 'default' }: AddressMapSelectorProps) => {
   // Default position (Tunis, Tunisia center)
   const defaultPosition: [number, number] = [36.8065, 10.1815];
   const [position, setPosition] = useState<[number, number]>(defaultPosition);
   const [searchValue, setSearchValue] = useState(value);
-  const [mapKey, setMapKey] = useState(0);
+  const [fly, setFly] = useState<{ pos: [number, number]; n: number } | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -73,71 +83,59 @@ const AddressMapSelector = ({ value, onChange, onPositionConfirm, marker = 'defa
     setSearchValue(value);
   }, [value]);
 
-  // Use Nominatim (OpenStreetMap geocoding) for address search
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const searchCtrl = useRef<AbortController | null>(null);
+  const reverseCtrl = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    searchCtrl.current?.abort();
+    reverseCtrl.current?.abort();
+  }, []);
+
+  /** Address → pin (through the API's geocoder: timeout + fallback, the spinner always stops). */
   const searchAddress = async (query: string) => {
-    if (!query || query.length < 3) return;
-    
+    if (!query || query.trim().length < 3) return;
+    searchCtrl.current?.abort();
+    const ctrl = new AbortController();
+    searchCtrl.current = ctrl;
     setIsSearching(true);
+    setSearchError(null);
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`,
-        {
-          headers: {
-            'User-Agent': 'BebeDepot/1.0',
-          },
-        }
-      );
-      const data = await response.json();
-      if (data && data.length > 0) {
-        const result = data[0];
-        const lat = parseFloat(result.lat);
-        const lng = parseFloat(result.lon);
-        setPosition([lat, lng]);
-        setMapKey((prev) => prev + 1);
-        setSearchValue(result.display_name);
-        onChange(result.display_name, lat, lng);
+      const [result] = await geoSearch(query.trim(), position, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      if (!result) {
+        setSearchError('Aucun lieu trouvé. Essayez un quartier ou une ville, ou cliquez sur la carte.');
+        return;
       }
+      setPosition([result.lat, result.lng]);
+      setFly({ pos: [result.lat, result.lng], n: Date.now() });
+      setSearchValue(result.label);
+      onChange(result.label, result.lat, result.lng);
     } catch (error) {
-      console.error('Geocoding error:', error);
+      if (!isAbort(error) && !ctrl.signal.aborted) setSearchError((error as Error).message || 'Recherche indisponible.');
     } finally {
-      setIsSearching(false);
+      if (searchCtrl.current === ctrl) setIsSearching(false);
     }
   };
 
   const handleSearchClick = () => {
-    if (searchValue && searchValue.length >= 3) {
-      searchAddress(searchValue);
-    }
+    if (searchValue && searchValue.trim().length >= 3) void searchAddress(searchValue);
   };
 
-  const handleMapClick = (lat: number, lng: number) => {
+  /** Pin → address (only the latest position wins). */
+  const handleMapClick = async (lat: number, lng: number) => {
     setPosition([lat, lng]);
-    // Reverse geocode using Nominatim
-    fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-      {
-        headers: {
-          'User-Agent': 'BebeDepot/1.0',
-        },
-      }
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.display_name) {
-          const address = data.display_name;
-          setSearchValue(address);
-          onChange(address, lat, lng);
-        } else {
-          const address = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-          setSearchValue(address);
-          onChange(address, lat, lng);
-        }
-      })
-      .catch(() => {
-        const address = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-        setSearchValue(address);
-        onChange(address, lat, lng);
-      });
+    reverseCtrl.current?.abort();
+    const ctrl = new AbortController();
+    reverseCtrl.current = ctrl;
+    let address = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    try {
+      address = (await geoReverse(lat, lng, ctrl.signal))?.label || address;
+    } catch (e) {
+      if (isAbort(e) || ctrl.signal.aborted) return;
+    }
+    if (ctrl.signal.aborted) return;
+    setSearchValue(address);
+    onChange(address, lat, lng);
   };
 
   const handleConfirm = () => {
@@ -181,7 +179,7 @@ const AddressMapSelector = ({ value, onChange, onPositionConfirm, marker = 'defa
               setSearchValue(e.target.value);
               onChange(e.target.value);
             }}
-            onKeyPress={(e) => {
+            onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 handleSearchClick();
@@ -197,10 +195,14 @@ const AddressMapSelector = ({ value, onChange, onPositionConfirm, marker = 'defa
             className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             title="Rechercher l'adresse"
           >
-            <SearchIcon className="w-4 h-4" />
-            {isSearching && <span className="text-xs">...</span>}
+            {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <SearchIcon className="w-4 h-4" />}
           </button>
         </div>
+        {searchError ? (
+          <p role="alert" className="mt-1 text-xs font-semibold text-red-600">
+            {searchError}
+          </p>
+        ) : null}
         <p className="text-xs text-gray-500 mt-1">
           Cliquez sur la carte ou recherchez une adresse. Vous pouvez aussi faire glisser le marqueur.
         </p>
@@ -208,7 +210,6 @@ const AddressMapSelector = ({ value, onChange, onPositionConfirm, marker = 'defa
       
       <div className="border border-gray-300 rounded-lg overflow-hidden" style={{ height: '400px' }}>
         <MapContainer
-          key={mapKey}
           center={position}
           zoom={15}
           style={{ height: '100%', width: '100%' }}
@@ -218,13 +219,13 @@ const AddressMapSelector = ({ value, onChange, onPositionConfirm, marker = 'defa
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <MapClickHandler onMapClick={handleMapClick} />
+          <FlyTo target={fly} />
+          <MapClickHandler onMapClick={(lat, lng) => void handleMapClick(lat, lng)} />
           <DraggableMarker
             position={position}
             icon={marker === 'order' ? ORDER_ICON : undefined}
             onPositionChange={(lat, lng) => {
-              setPosition([lat, lng]);
-              handleMapClick(lat, lng);
+              void handleMapClick(lat, lng);
             }}
           />
         </MapContainer>

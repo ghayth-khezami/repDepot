@@ -28,6 +28,7 @@ import { DepotModule } from "./depot/depot.module";
 import { PublicSuiviModule } from "./public-suivi/public-suivi.module";
 import { ExportModule } from "./export/export.module";
 import { AiModule } from "./ai/ai.module";
+import { GeoModule } from "./geo/geo.module";
 import { ReadAwareThrottlerGuard } from "./common/guards/read-aware-throttler.guard";
 
 @Module({
@@ -92,6 +93,7 @@ import { ReadAwareThrottlerGuard } from "./common/guards/read-aware-throttler.gu
     DepotModule,
     PublicSuiviModule,
     ExportModule,
+    GeoModule,
   ],
   providers: [
     {
