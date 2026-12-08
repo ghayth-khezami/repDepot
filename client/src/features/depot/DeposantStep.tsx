@@ -203,7 +203,7 @@ export default function DeposantStep({
               className="tabular-nums"
             />
           </div>
-          <InfoNote icon={Info}>Pas de mot de passe : le déposant suit ses articles en scannant le QR de son contrat.</InfoNote>
+          <InfoNote icon={Info}>Pas de mot de passe : le déposant suit ses articles avec le lien imprimé sur son contrat.</InfoNote>
 
           <div className="sticky bottom-24 z-10 -mx-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end md:static">
             {onSkip ? (

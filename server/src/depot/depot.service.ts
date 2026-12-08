@@ -358,10 +358,15 @@ export class DepotService {
     };
   }
 
-  /** Contract QR (/suivi/<token>) scanned in the backoffice → that déposant's overview. */
+  /** Contract barcode (DV-2026-0143) or tracking token (/suivi/<token>) scanned in the backoffice → that déposant's overview. */
   async deposantByToken(token: string) {
-    const c = await this.prisma.depositRequest.findUnique({ where: { trackingToken: token }, select: { coClientId: true } });
-    if (!c?.coClientId) throw new NotFoundException("Contrat introuvable pour ce QR.");
+    const value = (token ?? "").trim();
+    const contractNumber = /^DV-\d{4}-\d+$/i.test(value) ? value.toUpperCase() : null;
+    const c = await this.prisma.depositRequest.findUnique({
+      where: contractNumber ? { contractNumber } : { trackingToken: value },
+      select: { coClientId: true },
+    });
+    if (!c?.coClientId) throw new NotFoundException("Contrat introuvable pour ce code.");
     return this.deposantOverview(c.coClientId);
   }
 
@@ -423,8 +428,12 @@ export class DepotService {
     if (found !== ids.length) throw new BadRequestException("Une ou plusieurs catégories sont introuvables.");
   }
 
-  /** Creates products for a contract. Refs are reserved server-side; the client never sends one. */
-  private async createItems(tx: Tx, contractId: string, coClientId: string, items: DepotItemDto[]) {
+  /**
+   * Creates products for a contract. Refs are reserved server-side; the client never sends one.
+   * `defaultDate`: deposit date of the articles that have none (the contract's date on creation),
+   * so their 1/3/6-month term runs from the chosen deposit date, not from today.
+   */
+  private async createItems(tx: Tx, contractId: string, coClientId: string, items: DepotItemDto[], defaultDate?: Date) {
     if (!items.length) return;
     await this.assertCategories(tx, items);
     const refs = await reserveDepositorRefs(tx, coClientId, items.length);
@@ -455,7 +464,7 @@ export class DepotService {
           ProductSubSubCategory1: item.subSubCategory1Id ? { create: { subSubCategoryId: item.subSubCategory1Id } } : undefined,
           photos: item.photos?.length ? { create: item.photos.map((photoDoc) => ({ photoDoc })) } : undefined,
           // Each article keeps its own deposit date (shown in the contract and the déposant report).
-          ...(item.depositDate ? { createdAt: depositDateAt(item.depositDate) } : {}),
+          ...(item.depositDate ? { createdAt: depositDateAt(item.depositDate) } : defaultDate ? { createdAt: defaultDate } : {}),
         },
       });
     }
@@ -536,7 +545,7 @@ export class DepotService {
             ...(dto.depositDate ? { createdAt: depositDateAt(dto.depositDate) } : {}),
           },
         });
-        await this.createItems(tx, contract.id, deposant.id, dto.items);
+        await this.createItems(tx, contract.id, deposant.id, dto.items, contract.createdAt);
         await this.refreshContractTotals(tx, contract.id);
         return contract.id;
       }, TX_OPTIONS),
@@ -544,7 +553,7 @@ export class DepotService {
     return this.getContract(id);
   }
 
-  /** POST /depots/:id/items — articles added later stay covered by the same global QR. */
+  /** POST /depots/:id/items — articles added later stay covered by the same contract (same barcode, same suivi link). */
   async addItems(id: string, dto: AddDepotItemsDto) {
     if (!dto.items.length) throw new BadRequestException("Aucun article à ajouter.");
     await withUniqueRetry(() =>

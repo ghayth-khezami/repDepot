@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { MapPin, Maximize2, Minimize2, Store } from 'lucide-react';
+import { MapPin, Maximize2, Minimize2, ShoppingBag, Store } from 'lucide-react';
 import {
   useLazyGetCommandLocationsQuery,
   useLazyGetDepotLocationsQuery,
@@ -13,8 +13,8 @@ import {
   type MapPage,
   type StatsQueryParams,
 } from '../../store/api/statsApi';
-import { orderIcon, personIcon } from '../../components/mapPins';
-import { Card, CardTitle, EmptyState } from '../../components/ui';
+import { orderIcon, personIcon, shopIcon } from '../../components/mapPins';
+import { BottomSheet, Card, CardTitle, EmptyState, InfiniteSentinel, ListRow } from '../../components/ui';
 import { formatTnd, toMillimes } from '../../lib/money';
 
 const TUNISIA: [number, number] = [34.0, 9.0];
@@ -23,7 +23,7 @@ const tnd = (v?: number) => formatTnd(toMillimes(v ?? 0));
 /* ───────────── Load every page, one after the other (progress shown) ───────────── */
 
 function useAllPages<T>(load: (args: StatsQueryParams) => Promise<MapPage<T>>, args: StatsQueryParams) {
-  const [state, setState] = useState<{ items: T[]; total: number; done: boolean; error: boolean }>({ items: [], total: 0, done: false, error: false });
+  const [state, setState] = useState<{ items: T[]; total: number; done: boolean; error: boolean; meta?: MapPage<T>['meta'] }>({ items: [], total: 0, done: false, error: false });
   const key = JSON.stringify(args);
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -40,7 +40,7 @@ function useAllPages<T>(load: (args: StatsQueryParams) => Promise<MapPage<T>>, a
           if (cancelled) return;
           acc.push(...res.data);
           totalPages = res.meta.totalPages;
-          setState({ items: [...acc], total: res.meta.total, done: page >= totalPages, error: false });
+          setState({ items: [...acc], total: res.meta.total, done: page >= totalPages, error: false, meta: res.meta });
           page += 1;
         } while (page <= totalPages && !cancelled);
       } catch {
@@ -127,7 +127,9 @@ interface Point {
   id: string;
   pos: [number, number];
   icon: L.DivIcon;
-  popup: ReactNode;
+  popup?: ReactNode;
+  /** Opens something else than a popup (the shop pin opens the in-shop sales list). */
+  onClick?: () => void;
 }
 
 function Fit({ points, full }: { points: Array<[number, number]>; full: boolean }) {
@@ -151,8 +153,8 @@ function PointsMap({ points, full }: { points: Point[]; full: boolean }) {
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />
       <Fit points={points.map((p) => p.pos)} full={full} />
       {points.map((p) => (
-        <Marker key={p.id} position={p.pos} icon={p.icon}>
-          <Popup>{p.popup}</Popup>
+        <Marker key={p.id} position={p.pos} icon={p.icon} eventHandlers={p.onClick ? { click: p.onClick } : undefined} zIndexOffset={p.onClick ? 1000 : 0}>
+          {p.popup ? <Popup>{p.popup}</Popup> : null}
         </Marker>
       ))}
     </MapContainer>
@@ -251,13 +253,102 @@ const Dot = ({ cls, children }: { cls: string; children: ReactNode }) => (
   </span>
 );
 
+/* ───────────── In-shop sales: one shop pin, list 10 by 10 (infinite scroll) ───────────── */
+
+const SHOP_PAGE = 10;
+
+function ShopSalesSheet({ open, onClose, args, onOpen }: { open: boolean; onClose: () => void; args: StatsQueryParams; onOpen: (id: string) => void }) {
+  const [load] = useLazyGetCommandLocationsQuery();
+  const [items, setItems] = useState<CommandLocation[]>([]);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const busy = useRef(false);
+  const key = JSON.stringify(args);
+
+  const fetchPage = useCallback(
+    async (next: number) => {
+      if (busy.current) return;
+      busy.current = true;
+      setLoading(true);
+      setError(false);
+      try {
+        const res = await load({ ...JSON.parse(key), surPlace: 'only', page: next, limit: SHOP_PAGE }, true).unwrap();
+        setItems((prev) => (next === 1 ? res.data : [...prev, ...res.data.filter((c) => !prev.some((p) => p.id === c.id))]));
+        setPage(next);
+        setTotal(res.meta.total);
+        setTotalPages(res.meta.totalPages);
+      } catch {
+        setError(true);
+      } finally {
+        busy.current = false;
+        setLoading(false);
+      }
+    },
+    [load, key],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    setItems([]);
+    setPage(0);
+    void fetchPage(1);
+  }, [open, fetchPage]);
+
+  const hasMore = page > 0 && page < totalPages;
+  return (
+    <BottomSheet open={open} onClose={onClose} title={`Ventes en boutique${total ? ` · ${total}` : ''}`} wide>
+      {items.length ? (
+        <ul className="space-y-2">
+          {items.map((c) => {
+            const d = new Date(c.date);
+            const n = c.itemsCount ?? 0;
+            return (
+              <ListRow
+                key={c.id}
+                thumb={<ShoppingBag size={22} aria-hidden />}
+                meta={`${d.toLocaleDateString('fr-FR')} · ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}
+                title={c.products?.length ? c.products.join(', ') + (n > c.products.length ? '…' : '') : 'Achat sur place'}
+                subtitle={
+                  <>
+                    <span>{n} article{n > 1 ? 's' : ''}</span>
+                    <span aria-hidden>·</span>
+                    <span className="text-bd-ink">{tnd(c.revenue)}</span>
+                  </>
+                }
+                onClick={() => onOpen(c.id)}
+              />
+            );
+          })}
+        </ul>
+      ) : !loading && !error ? (
+        <EmptyState icon={Store} title="Aucune vente en boutique sur la période" />
+      ) : null}
+      {error ? (
+        <button type="button" onClick={() => void fetchPage(page + 1 || 1)} className="bd-focus mt-3 w-full rounded-xl bg-bd-bg px-3 py-2.5 text-sm font-extrabold text-bd-ink">
+          Erreur de chargement — réessayer
+        </button>
+      ) : null}
+      <InfiniteSentinel onReach={() => hasMore && void fetchPage(page + 1)} disabled={!hasMore || error} loading={loading} />
+      {!hasMore && items.length > SHOP_PAGE ? <p className="pb-1 text-center text-xs font-bold text-bd-muted">Toutes les ventes sont affichées</p> : null}
+    </BottomSheet>
+  );
+}
+
 /* ───────────── The two dashboard maps ───────────── */
 
 export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParams; onSuivi: (deposantId: string) => void }) {
   const navigate = useNavigate();
   const [loadCommands] = useLazyGetCommandLocationsQuery();
   const [loadDepots] = useLazyGetDepotLocationsQuery();
-  const commands = useAllPages<CommandLocation>((a) => loadCommands(a, true).unwrap(), args);
+  // In-shop sales are not loaded one by one: they are one shop pin with their count (meta.surPlaceTotal).
+  const commandArgs = useMemo(() => ({ ...args, surPlace: 'exclude' as const }), [args]);
+  const commands = useAllPages<CommandLocation>((a) => loadCommands(a, true).unwrap(), commandArgs);
+  const [shopOpen, setShopOpen] = useState(false);
+  const shopCount = commands.meta?.surPlaceTotal ?? 0;
+  const shop = commands.meta?.shop;
   const depots = useAllPages<DepotLocation>((a) => loadDepots(a, true).unwrap(), args);
 
   const geo = useGeocode(useMemo(() => [...commands.items.filter((c) => c.lat == null).map((c) => c.address), ...depots.items.filter((d) => d.lat == null || d.lng == null).map((d) => d.address)], [commands.items, depots.items]));
@@ -282,6 +373,18 @@ export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParam
       },
     ];
   });
+
+  if (shopCount > 0 && shop) {
+    commandPoints.push({
+      id: 'shop',
+      pos: [shop.lat, shop.lng],
+      icon: shopIcon(shopCount),
+      onClick: () => {
+        leaveFullScreen();
+        setShopOpen(true);
+      },
+    });
+  }
 
   // One pin per déposant (all his contracts in the popup)…
   const byDeposant = new Map<string, DepotLocation[]>();
@@ -342,14 +445,14 @@ export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParam
         icon={MapPin}
         tone="green"
         points={commandPoints}
-        loaded={commands.items.length}
-        total={commands.total}
+        loaded={commands.items.length + (commands.meta ? shopCount : 0)}
+        total={commands.total + shopCount}
         done={commands.done}
         legend={
           <>
             <Dot cls="bd-legend-pulse bg-bd-pink">À traiter (non livrée)</Dot>
             <Dot cls="bg-bd-pink-strong">Livrée</Dot>
-            <Dot cls="bg-bd-violet">Achat sur place</Dot>
+            <Dot cls="bg-bd-violet">Boutique : ventes sur place (cliquez)</Dot>
           </>
         }
         empty={<EmptyState icon={MapPin} title="Aucune commande avec adresse sur la période" />}
@@ -374,6 +477,7 @@ export default function DashboardMaps({ args, onSuivi }: { args: StatsQueryParam
           </EmptyState>
         }
       />
+      <ShopSalesSheet open={shopOpen} onClose={() => setShopOpen(false)} args={args} onOpen={(id) => navigate(`/commands?id=${encodeURIComponent(id)}`)} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import * as jsPDF from "jspdf";
-import * as QRCode from "qrcode";
 import { ARABIC, ARABIC_FONT, useArabicFont } from "../depot/contract-pdf";
-import { buildQrCardsPdf, clampLines, drawQrVector, fitLine, formatTnd, QrCardProduct } from "./barcode-label.util";
+import { buildQrCardsPdf, clampLines, drawCode128, fitLine, formatTnd, QrCardProduct } from "./barcode-label.util";
+import { code128 } from "./code128";
 import { createPdf } from "./pdf";
 
 /**
@@ -10,11 +10,10 @@ import { createPdf } from "./pdf";
  * with the driver's paper set to the same size, and every label lands on its sticker.
  *
  * Layout (black only — thermal printers print one colour):
- *   [ QR ]  BÉBÉ-DÉPÔT
- *   [    ]  Product name (bold, ≤ 2 lines)
- *   [    ]  description (as many lines as fit)
- *   [    ]  150,00 TND
- *   [    ]  D-12-03
+ *   Product name (bold)          150,00 TND
+ *   description (as many lines as fit)
+ *   ▌▍▌▌▍▌▍▌▌▍▌▍▌▌▍  ← Code 128 of the ref, read by the douchette
+ *        D-12-03
  */
 
 export const LABEL_MIN_MM = { w: 25, h: 15 } as const;
@@ -42,74 +41,64 @@ function setNameFont(doc: any, text: string, bold: boolean) {
 
 function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
   const pad = clamp(h * 0.07, 1.5, 3);
-  const payload = (p.ref || p.id).trim();
-  // QR modules = a whole number of printer dots (203 dpi): sharp squares, reliable scans.
-  const modules = QRCode.create(payload, { errorCorrectionLevel: "M" }).modules.size;
-  const maxQr = Math.min(h - 2 * pad, w * 0.46);
-  const dots = Math.max(1, Math.floor(maxQr / modules / DOT_MM));
-  const qr = modules * dots * DOT_MM;
-  const qy = (h - qr) / 2;
-  drawQrVector(doc, payload, pad + (maxQr - qr) / 2, qy, qr, [0, 0, 0]);
-
-  const tx = pad + maxQr + clamp(w * 0.04, 1.5, 3);
-  const tw = w - tx - pad;
+  const tw = w - 2 * pad;
   doc.setTextColor(0, 0, 0);
 
   const nameSize = clamp(h * 0.3, 6.5, 14);
   const descSize = nameSize * 0.72;
-  const priceSize = clamp(nameSize * 1.3, 8, 18);
-  const refSize = clamp(nameSize * 0.62, 5, 8);
+  const priceSize = clamp(nameSize * 1.25, 8, 18);
+  const refSize = clamp(nameSize * 0.7, 5, 9);
   const lh = (pt: number) => pt * PT * 1.18;
 
-  // Top: shop name (only when there is room for it)
-  let y = pad;
-  if (h >= 24) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(refSize);
-    y += refSize * PT;
-    doc.text(fitLine(doc, "BÉBÉ-DÉPÔT", tw), tx, y);
-    y += 0.9;
-  }
+  // Bottom: the ref in clear under the barcode
+  const bc = code128((p.ref || p.id).trim());
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(refSize);
+  const refBase = h - pad;
+  doc.text(fitLine(doc, bc.text, tw), w / 2, refBase, { align: "center" });
 
-  // Bottom: price, then the ref under it
-  let bottom = h - pad;
-  const ref = (p.ref ?? "").trim();
-  if (ref) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(refSize);
-    doc.text(fitLine(doc, ref, tw), tx, bottom);
-    bottom -= lh(refSize) + 0.2;
-  }
+  // Barcode: bars = a whole number of printer dots (203 dpi) → sharp edges, reliable scans;
+  // ≥ 10 modules of white on each side; at most 4 dots (0.5 mm) per module.
+  const dots = clamp(Math.floor(tw / (bc.width + 20) / DOT_MM), 1, 4);
+  const moduleW = dots * DOT_MM;
+  const barW = bc.width * moduleW;
+  const barH = clamp(h * 0.34, 5, 22);
+  const barBottom = refBase - refSize * PT - 0.6;
+  const barTop = barBottom - barH;
+  drawCode128(doc, bc.text, (w - barW) / 2, barTop, moduleW, barH, [0, 0, 0]);
+
+  // Top line: price on the right, name on the left
+  let y = pad;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(priceSize);
   let priceText = formatTnd(p.PrixVente);
-  if (doc.getTextWidth(priceText) > tw) priceText = priceText.replace(" TND", " DT");
-  while (doc.getTextWidth(priceText) > tw && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - 0.5);
-  doc.text(priceText, tx, bottom);
-  const priceTop = bottom - doc.getFontSize() * PT - 0.8;
+  if (doc.getTextWidth(priceText) > tw * 0.5) priceText = priceText.replace(" TND", " DT");
+  while (doc.getTextWidth(priceText) > tw * 0.5 && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - 0.5);
+  const priceW = doc.getTextWidth(priceText);
+  const priceH = doc.getFontSize() * PT;
+  doc.text(priceText, w - pad, y + priceH, { align: "right" });
 
-  // Name (≤ 2 lines), then as much description as fits above the price
+  const nameW = tw - priceW - 1.5;
   setNameFont(doc, p.productName, true);
   doc.setFontSize(nameSize);
-  const nameRoom = Math.max(1, Math.min(2, Math.floor((priceTop - y) / lh(nameSize))));
-  const nameLines = clampLines(doc, p.productName, tw, nameRoom);
-  nameLines.forEach((line) => {
-    y += nameSize * PT;
-    doc.text(line, tx, y);
-    y += lh(nameSize) - nameSize * PT;
+  const room = barTop - 0.8;
+  // Name: 1 line next to the price, a 2nd line if the label is tall enough
+  const nameLines = clampLines(doc, p.productName, nameW, y + priceH + lh(nameSize) < room - lh(descSize) ? 2 : 1);
+  nameLines.forEach((line, i) => {
+    y = i === 0 ? pad + priceH : y + lh(nameSize);
+    doc.text(line, pad, y);
   });
 
   const desc = (p.description ?? "").trim();
   if (desc) {
     setNameFont(doc, desc, false);
     doc.setFontSize(descSize);
-    const room = Math.floor((priceTop - y - 0.4) / lh(descSize));
-    if (room > 0) {
+    const lines = Math.floor((room - y - 0.4) / lh(descSize));
+    if (lines > 0) {
       y += 0.4;
-      clampLines(doc, desc, tw, Math.min(room, 4)).forEach((line) => {
-        y += descSize * PT;
-        doc.text(line, tx, y);
-        y += lh(descSize) - descSize * PT;
+      clampLines(doc, desc, tw, Math.min(lines, 4)).forEach((line) => {
+        y += lh(descSize);
+        doc.text(line, pad, y);
       });
     }
   }

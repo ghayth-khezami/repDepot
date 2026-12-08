@@ -1,30 +1,28 @@
 import { cn } from '../../lib/cn';
 
-/** Mini QR drawn on the label targeted by the laser / camera. */
-function MiniQr({ x, y, s }: { x: number; y: number; s: number }) {
-  const c = s / 7;
-  const cells = [
-    [0, 0, 3], [4, 0, 3], [0, 4, 3], // finders
-  ] as const;
-  const dots = [[4, 4], [5, 5], [6, 4], [4, 6], [6, 6], [5, 3], [3, 5]];
+/** Mini barcode drawn on the label targeted by the laser / camera (s × s area). */
+function MiniBarcode({ x, y, s }: { x: number; y: number; s: number }) {
+  // bar/space widths, like a short Code 128
+  const widths = [2, 1, 1, 2, 3, 1, 1, 1, 2, 2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 2, 3, 1, 2, 2, 1, 1, 2];
+  const total = widths.reduce((a, w) => a + w, 0);
+  const u = s / total;
+  let cx = x;
+  const bars: Array<[number, number]> = [];
+  widths.forEach((w, i) => {
+    if (i % 2 === 0) bars.push([cx, w * u]);
+    cx += w * u;
+  });
   return (
     <g fill="#1E1B4B">
-      {cells.map(([cx, cy, n]) => (
-        <g key={`${cx}-${cy}`}>
-          <rect x={x + cx * c} y={y + cy * c} width={n * c} height={n * c} rx={c * 0.4} />
-          <rect x={x + cx * c + c * 0.55} y={y + cy * c + c * 0.55} width={n * c - c * 1.1} height={n * c - c * 1.1} rx={c * 0.25} fill="#fff" />
-          <rect x={x + cx * c + c} y={y + cy * c + c} width={c} height={c} />
-        </g>
-      ))}
-      {dots.map(([dx, dy]) => (
-        <rect key={`${dx}-${dy}`} x={x + dx * c} y={y + dy * c} width={c} height={c} rx={c * 0.2} />
+      {bars.map(([bx, bw]) => (
+        <rect key={bx} x={bx} y={y} width={bw} height={s * 0.78} />
       ))}
     </g>
   );
 }
 
 /**
- * Handheld barcode scanner + its 2.4G USB receiver, laser on a QR label.
+ * Handheld barcode scanner + its 2.4G USB receiver, laser on a barcode label.
  *  - connected: green LED + receiver waves;
  *  - hit: the laser turns green and the label flashes (a code was just read).
  */
@@ -57,10 +55,10 @@ export function DouchetteArt({ connected, hit, className }: { connected: boolean
         ))}
       </g>
 
-      {/* Label + QR */}
+      {/* Label + barcode */}
       <g className="bd-art-label">
         <rect x="196" y="28" width="56" height="64" rx="8" fill="#fff" stroke="#E9E3FF" strokeWidth="2" />
-        <MiniQr x={206} y={36} s={36} />
+        <MiniBarcode x={206} y={38} s={36} />
         <rect x="206" y="77" width="36" height="4" rx="2" fill="#1E1B4B" opacity="0.8" />
         <rect x="212" y="84" width="24" height="3" rx="1.5" fill="#DB2777" />
       </g>
@@ -101,10 +99,10 @@ export function DouchetteArt({ connected, hit, className }: { connected: boolean
   );
 }
 
-/** Phone with its camera viewfinder framing a QR label. */
+/** Phone with its camera viewfinder framing a barcode label. */
 export function CameraArt({ className, available = true }: { className?: string; available?: boolean }) {
   return (
-    <svg viewBox="0 0 260 160" className={cn('bd-scan-art', className)} role="img" aria-label="Téléphone qui scanne un QR code">
+    <svg viewBox="0 0 260 160" className={cn('bd-scan-art', className)} role="img" aria-label="Téléphone qui scanne un code-barres">
       <defs>
         <linearGradient id="cm-screen" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#2E1065" />
@@ -123,7 +121,7 @@ export function CameraArt({ className, available = true }: { className?: string;
         <rect x="118" y="10" width="24" height="4" rx="2" fill="#3B3363" />
         {/* label seen through the camera */}
         <rect x="104" y="44" width="52" height="60" rx="7" fill="#fff" />
-        <MiniQr x={113} y={51} s={34} />
+        <MiniBarcode x={113} y={54} s={34} />
         <rect x="113" y="90" width="34" height="4" rx="2" fill="#1E1B4B" opacity="0.8" />
         {/* viewfinder corners */}
         <g fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" className="bd-art-corners">

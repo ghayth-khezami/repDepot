@@ -19,31 +19,12 @@ import { cn } from '../../lib/cn';
 import stampUrl from '../../assets/stamp.png';
 import { greeting } from '../../lib/civility';
 import LabelPrintSheet from '../products/LabelPrintSheet';
+import Barcode from '../../components/Barcode';
 
 const frDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const fmtPhone = (p: string) => p.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3');
 
-function useAuthedObjectUrl(path: string | null) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!path) return;
-    let alive = true;
-    let objectUrl: string | null = null;
-    fetchAuthedBlob(path)
-      .then((blob) => {
-        objectUrl = URL.createObjectURL(blob);
-        if (alive) setUrl(objectUrl);
-      })
-      .catch(() => alive && setUrl(null));
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [path]);
-  return url;
-}
-
-/** WhatsApp to the déposant: greeting + tracking link only (the contract PDF is attached on phones). */
+/** WhatsApp message: greeting + contract link + tracking link (the contract PDF is attached on phones). */
 export function whatsappMessage(c: DepotContract) {
   return [
     `${greeting(c.deposant)} 👋`,
@@ -57,12 +38,16 @@ export function whatsappMessage(c: DepotContract) {
   ].join('\n');
 }
 
+/** WhatsApp opens on its contact list (no number in the link): the message goes to whoever she picks. */
 export function whatsappLink(c: DepotContract) {
-  return `https://wa.me/216${c.deposant.phone}?text=${encodeURIComponent(whatsappMessage(c))}`;
+  return `https://wa.me/?text=${encodeURIComponent(whatsappMessage(c))}`;
 }
 
+/** Phone / tablet: the system share sheet (WhatsApp → any contact, PDF attached). PC: WhatsApp Web / Desktop. */
+const touchDevice = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
 /** A4-like contract preview — mirrors the server PDF layout (same data, same order). */
-function ContractPaper({ c, qrUrl, terms }: { c: DepotContract; qrUrl: string | null; terms: string }) {
+function ContractPaper({ c, terms }: { c: DepotContract; terms: string }) {
   const optional = [
     ['Adresse', c.deposant.address],
     ['Email', c.deposant.email],
@@ -102,14 +87,11 @@ function ContractPaper({ c, qrUrl, terms }: { c: DepotContract; qrUrl: string | 
           <dt className="font-bold">Durée :</dt>
           <dd>{c.durationMonths} mois — jusqu'au {frDate(c.expiresAt)}</dd>
         </dl>
-        <figure className="mx-auto flex w-[150px] shrink-0 flex-col items-center text-center sm:mx-0">
-          {qrUrl ? (
-            <img src={qrUrl} alt={`QR code de suivi : ${shortLink}`} className="h-[132px] w-[132px]" />
-          ) : (
-            <div className="h-[132px] w-[132px] animate-pulse rounded-lg bg-[#E9DDFB]" />
-          )}
+        <figure className="mx-auto flex w-[200px] shrink-0 flex-col items-center text-center sm:mx-0">
+          <Barcode value={c.contractNumber} className="h-[54px] w-full" />
           <figcaption className="mt-1">
-            <span className="block text-[11px] font-black">Scannez pour suivre vos articles</span>
+            <span className="block text-[13px] font-black tabular-nums">{c.contractNumber}</span>
+            <span className="mt-1 block text-[11px] font-black">Suivez vos articles en ligne :</span>
             <span className="block break-all text-[10px] text-[#5A5878]">{shortLink}</span>
           </figcaption>
         </figure>
@@ -205,7 +187,6 @@ function ContractPaper({ c, qrUrl, terms }: { c: DepotContract; qrUrl: string | 
 
 export default function ContractView({ contract: c, justCreated, onFinish }: { contract: DepotContract; justCreated?: boolean; onFinish?: () => void }) {
   const { showToast } = useToast();
-  const qrUrl = useAuthedObjectUrl(`/depots/${c.id}/qr.svg`);
   const { data: settings } = useGetSiteSettingsAdminQuery();
   const [busy, setBusy] = useState<'print' | 'pdf' | 'labels' | 'share' | null>(null);
   const [labels, setLabels] = useState(false);
@@ -229,12 +210,38 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
     }
   };
 
+  // On phones the contract PDF is fetched in advance, so the share sheet opens instantly on tap
+  // (the browser only allows it right after the tap).
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  useEffect(() => {
+    if (!touchDevice() || typeof navigator.canShare !== 'function') return;
+    let alive = true;
+    fetchAuthedBlob(`/depots/${c.id}/contract.pdf`)
+      .then((blob) => {
+        const file = new File([blob], `contrat-${c.contractNumber}.pdf`, { type: 'application/pdf' });
+        if (alive && navigator.canShare({ files: [file] })) setPdfFile(file);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [c.id, c.contractNumber, c.items.length]);
+
   /**
-   * Opens WhatsApp directly on THIS déposant's chat (his number), message ready: greeting, link to his
-   * contract PDF and to his suivi. (WhatsApp cannot attach a file to a given number from a link, so the
-   * contract travels as its personal link — it opens the PDF in one tap.)
+   * Sends the contract + its message to ANY WhatsApp contact she chooses (not only the déposant's number):
+   *  - phone: share sheet → WhatsApp → pick the contact; the PDF is attached, the message as caption;
+   *  - PC: WhatsApp Web / Desktop opens its contact list with the message ready (contract as a link).
    */
-  const sendWhatsapp = () => {
+  const sendWhatsapp = async () => {
+    const text = whatsappMessage(c);
+    if (pdfFile) {
+      try {
+        await navigator.share({ files: [pdfFile], text });
+        return;
+      } catch (e) {
+        if ((e as DOMException)?.name === 'AbortError') return; // she closed the share sheet
+      }
+    }
     window.open(whatsappLink(c), '_blank', 'noopener,noreferrer');
   };
 
@@ -268,7 +275,7 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
         <div className="order-2 overflow-x-hidden rounded-3xl bg-bd-lilac/40 p-2 sm:p-6 xl:order-1">
-          <ContractPaper c={c} qrUrl={qrUrl} terms={terms} />
+          <ContractPaper c={c} terms={terms} />
         </div>
 
         <aside className="order-1 space-y-3 xl:sticky xl:top-6 xl:order-2" aria-label="Actions du contrat">
@@ -288,7 +295,7 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
             <Button variant="violet" icon={Download} loading={busy === 'pdf'} disabled={!!busy} onClick={() => run('pdf', () => downloadAuthed(`/depots/${c.id}/contract.pdf`, `contrat-${c.contractNumber}.pdf`))}>
               Télécharger PDF
             </Button>
-            <Button variant="success" icon={MessageCircle} disabled={!!busy} onClick={sendWhatsapp} title={`Envoyer le contrat et le suivi sur WhatsApp au +216 ${c.deposant.phone}`}>
+            <Button variant="success" icon={MessageCircle} disabled={!!busy} onClick={() => void sendWhatsapp()} title="Envoyer le contrat et le suivi sur WhatsApp, au contact de votre choix">
               WhatsApp
             </Button>
             <Button
@@ -299,7 +306,7 @@ export default function ContractView({ contract: c, justCreated, onFinish }: { c
               title={c.items.length ? undefined : 'Aucun article sur ce contrat'}
               onClick={() => setLabels(true)}
             >
-              Étiquettes QR
+              Étiquettes
             </Button>
             <LabelPrintSheet
               printable

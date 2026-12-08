@@ -17,7 +17,7 @@ export function productPublicUrl(id: string) {
 }
 
 /**
- * « Story Instagram »: a 1080×1920 visual of the product (photo, name, price, QR), 3 colour themes,
+ * « Story Instagram »: a 1080×1920 visual of the product (photo, name, price), 3 colour themes,
  * then Instagram via the share sheet + the product link copied for the « Lien » sticker.
  */
 export default function InstagramStorySheet({

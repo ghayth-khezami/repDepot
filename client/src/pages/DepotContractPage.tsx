@@ -175,7 +175,7 @@ function AddArticles({ id, contractNumber, deposantName, existing, createdAt }: 
       <Card className="min-w-0 p-3 sm:p-6">
         <h2 className="text-lg font-black text-bd-ink sm:text-xl">Ajouter des articles</h2>
         <p className="mb-4 break-words text-sm text-bd-muted">
-          Contrat {contractNumber} · {deposantName}. Le QR du contrat couvre automatiquement ces nouveaux articles.
+          Contrat {contractNumber} · {deposantName}. Le lien de suivi du contrat couvre automatiquement ces nouveaux articles.
         </p>
         <ExistingArticles items={existing} createdAt={createdAt} />
         <p className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-bd-pink-strong">

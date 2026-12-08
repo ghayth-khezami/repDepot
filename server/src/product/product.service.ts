@@ -452,7 +452,7 @@ export class ProductService {
 
   async findAllForQrExport() {
     return this.prisma.product.findMany({
-      // Dépôt articles get their QR labels with the contract — only purchased stock here.
+      // Dépôt articles get their barcode labels with the contract — only purchased stock here.
       where: { isDepot: false },
       select: { id: true, productName: true, PrixVente: true, ref: true },
       orderBy: { productName: "asc" },
@@ -546,7 +546,7 @@ export class ProductService {
     return [...candidates].filter(Boolean);
   }
 
-  /** Scanner / manual entry: accepts a QR payload (URL or id), a ref ("P-00012", "p12", "12") or a barcode. */
+  /** Scanner / manual entry: accepts a ref ("D-12-03", "P-00012", "p12", "12"), an id or a barcode. */
   async lookup(raw: string) {
     const input = decodeURIComponent(raw ?? "").trim();
     if (!input) throw new BadRequestException("Saisissez une référence.");
@@ -559,10 +559,10 @@ export class ProductService {
     const refCandidates = new Set<string>([compact]);
     const pNum = compact.match(/^P-?0*(\d{1,7})$/) ?? compact.match(/^0*(\d{1,5})$/);
     if (pNum) refCandidates.add(`P-${pNum[1].padStart(5, "0")}`);
-    const byRef = await this.prisma.product.findFirst({
-      where: { ref: { in: [...refCandidates], mode: "insensitive" } },
-      select: { id: true },
-    });
+    // Exact ref first ("1884" on a paper-contract label), then the P-xxxxx form.
+    const byRef =
+      (await this.prisma.product.findFirst({ where: { ref: { equals: compact, mode: "insensitive" } }, select: { id: true } })) ??
+      (await this.prisma.product.findFirst({ where: { ref: { in: [...refCandidates], mode: "insensitive" } }, select: { id: true } }));
     if (byRef) return this.findOne(byRef.id);
     if (/^\d{6,14}$/.test(compact)) {
       try {
@@ -726,7 +726,7 @@ export class ProductService {
     return { photo, surcharge, category, total: any };
   }
 
-  /** Products for the QR sheet, honouring the same filters as the admin list (max 1 000). */
+  /** Products for the label sheet, honouring the same filters as the admin list (max 1 000). */
   async findForQrCards(query: ProductQueryDto) {
     const out: any[] = [];
     let page = 1;

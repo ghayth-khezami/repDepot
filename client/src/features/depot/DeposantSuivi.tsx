@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BadgeCheck, Check, ChevronDown, Download, Eye, Loader2, ChevronLeft, ChevronRight, CreditCard, FileText, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Plus, QrCode, Trash2, Wallet } from 'lucide-react';
+import { BadgeCheck, Check, ChevronDown, Download, Eye, Loader2, ChevronLeft, ChevronRight, CreditCard, FileText, Mail, MapPin, MessageCircle, MoreHorizontal, Package, Pencil, Phone, Plus, Barcode, Trash2, Wallet } from 'lucide-react';
 import PersonIllustration from '../../components/PersonIllustration';
 import { downloadAuthed } from '../../lib/download';
 import ProductDetailSheet from '../products/ProductDetailSheet';
@@ -123,10 +123,10 @@ function ContractsPanel({
                     type="button"
                     disabled={!items.length}
                     onClick={() => onLabels(c, items.length)}
-                    title={items.length ? 'Étiquettes QR des articles : télécharger ou imprimer' : 'Aucun article'}
+                    title={items.length ? 'Étiquettes code-barres des articles : télécharger ou imprimer' : 'Aucun article'}
                     className="bd-focus inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl bg-grad-violet-strong text-xs font-extrabold text-white disabled:opacity-50"
                   >
-                    <QrCode size={15} aria-hidden /> Étiquettes
+                    <Barcode size={15} aria-hidden /> Étiquettes
                   </button>
                   <button type="button" onClick={() => onDelete(c)} className="bd-focus inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-bd-danger/30 text-xs font-extrabold text-bd-danger">
                     <Trash2 size={15} aria-hidden /> Supprimer
@@ -158,7 +158,7 @@ function Body({ d, onClose }: { d: DeposantOverview; onClose: () => void }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [paying, setPaying] = useState(false);
   const [menu, setMenu] = useState(false);
-  /** « Étiquettes » of a contract: download or print its products' QR labels. */
+  /** « Étiquettes » of a contract: download or print its products' barcode labels. */
   const [labelTarget, setLabelTarget] = useState<LabelTarget | null>(null);
   const [editing, setEditing] = useState(false);
   const [productId, setProductId] = useState<string | null>(null);
@@ -543,11 +543,11 @@ function Body({ d, onClose }: { d: DeposantOverview; onClose: () => void }) {
                         setMenu(false);
                         setLabelTarget(contractLabelTarget(c, n));
                       }}
-                      aria-label={`Étiquettes QR du contrat ${c.contractNumber ?? ''}`}
-                      title="Étiquettes QR : télécharger ou imprimer"
+                      aria-label={`Étiquettes code-barres du contrat ${c.contractNumber ?? ''}`}
+                      title="Étiquettes code-barres : télécharger ou imprimer"
                       className="bd-focus flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-grad-violet-strong text-white active:scale-95 disabled:opacity-50"
                     >
-                      <QrCode size={17} aria-hidden />
+                      <Barcode size={17} aria-hidden />
                     </button>
                     <button
                       type="button"

@@ -80,7 +80,7 @@ export class CreateCoClientDto {
   gender?: "F" | "M";
 
   @ApiPropertyOptional({
-    description: "Optional login password (creates DEPOSER account). Not needed for QR tracking.",
+    description: "Optional login password (creates DEPOSER account). Not needed for the tracking link.",
     minLength: 6,
   })
   @IsOptional()

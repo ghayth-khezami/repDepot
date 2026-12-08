@@ -8,6 +8,8 @@ export interface StatsQueryParams {
   limit?: number;
   /** Map points page (1-based). */
   page?: number;
+  /** Order map: in-shop sales only / every order except them. */
+  surPlace?: 'only' | 'exclude';
   /** Calendar year for monthly charts. */
   year?: number;
 }
@@ -69,7 +71,15 @@ export interface RevenueBreakdown {
 
 export interface MapPage<T> {
   data: T[];
-  meta: { page: number; limit: number; total: number; totalPages: number };
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    /** Order map only: in-shop sales in the period (shown as one shop pin). */
+    surPlaceTotal?: number;
+    shop?: { lat: number; lng: number };
+  };
 }
 
 export interface MonthlySoldProducts {
@@ -97,6 +107,9 @@ export interface CommandLocation {
   /** Exact position when known (in-shop sales = the shop). */
   lat?: number;
   lng?: number;
+  itemsCount?: number;
+  /** First article names of the order. */
+  products?: string[];
 }
 
 export interface DepotKpis {

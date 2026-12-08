@@ -1,5 +1,5 @@
 import * as jsPDF from "jspdf";
-import * as QRCode from "qrcode";
+import { code128 } from "./code128";
 import { createPdf } from "./pdf";
 
 /** EAN-13 left-hand odd parity encodings (L). */
@@ -212,15 +212,16 @@ export async function buildProductQrPdf(
   const marginY = 18;
 
   doc.setFontSize(16);
-  doc.text("BÉBÉ-DÉPÔT — QR produits", 105, 10, { align: "center" });
+  doc.text("BÉBÉ-DÉPÔT — codes-barres produits", 105, 10, { align: "center" });
 
   for (let index = 0; index < products.length; index += 1) {
     if (index > 0 && index % (columns * rows) === 0) doc.addPage();
     const position = index % (columns * rows);
     const x = marginX + (position % columns) * cellWidth;
     const y = marginY + Math.floor(position / columns) * cellHeight;
-    const dataUrl = await QRCode.toDataURL(products[index].id, { margin: 1, width: 320 });
-    doc.addImage(dataUrl, "PNG", x + 8, y, 44, 44, undefined, "FAST");
+    const bc = code128(products[index].ref?.trim() || products[index].id);
+    const moduleW = Math.min(0.4, (cellWidth - 8) / (bc.width + 20));
+    drawCode128(doc, bc.text, x + (cellWidth - bc.width * moduleW) / 2, y + 14, moduleW, 26);
     doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
     doc.text(truncateName(products[index].productName, 24), x + cellWidth / 2, y + 51, { align: "center", maxWidth: cellWidth - 4 });
@@ -272,33 +273,21 @@ export function clampLines(doc: any, text: string, maxWidth: number, maxLines: n
   return kept;
 }
 
-/** QR drawn as vector squares: no PNG encoding (≈100× faster than addImage) and razor-sharp in print. */
-export function drawQrVector(doc: any, payload: string, x: number, y: number, size: number, rgb: [number, number, number] = [30, 22, 48]) {
-  const qr = QRCode.create(payload, { errorCorrectionLevel: "M" });
-  const n = qr.modules.size;
-  const cell = size / n;
+/**
+ * Code 128 barcode drawn as vector bars (razor-sharp in print, read by every douchette).
+ * `moduleW` = width of the thinnest bar in mm; total width = code128(value).width × moduleW.
+ * Keep ≥ 10 modules of white on each side (quiet zone).
+ */
+export function drawCode128(doc: any, value: string, x: number, y: number, moduleW: number, height: number, rgb: [number, number, number] = [0, 0, 0]) {
   doc.setFillColor(rgb[0], rgb[1], rgb[2]);
-  for (let r = 0; r < n; r++) {
-    let c = 0;
-    while (c < n) {
-      if (!qr.modules.get(r, c)) {
-        c++;
-        continue;
-      }
-      let run = 1;
-      while (c + run < n && qr.modules.get(r, c + run)) run++;
-      // slight overlap: no hairline gaps between neighbouring modules once rasterised
-      doc.rect(x + c * cell, y + r * cell, run * cell + 0.04, cell + 0.04, "F");
-      c += run;
-    }
-  }
+  for (const [bx, bw] of code128(value).bars) doc.rect(x + bx * moduleW, y, bw * moduleW, height, "F");
 }
 
 export const QR_CARD_GRID = { columns: 3, rows: 4, margin: 10 } as const;
 
 /**
- * A4 sheet of equal-size QR cards (3 columns × 4 rows), dashed cut lines.
- * Each card: QR (product ref, or id) → name (1 line) → description (max 2 lines) → price (bold).
+ * A4 sheet of equal-size label cards (3 columns × 4 rows), dashed cut lines.
+ * Each card: barcode (product ref, or id) + ref under it → name (1 line) → description (max 2 lines) → price (bold).
  * Card size never depends on content.
  */
 export async function buildQrCardsPdf(products: QrCardProduct[]): Promise<Buffer> {
@@ -310,7 +299,7 @@ export async function buildQrCardsPdf(products: QrCardProduct[]): Promise<Buffer
   const cardH = (pageH - margin * 2) / rows;
   const perPage = columns * rows;
   const pad = 4;
-  const qr = 36;
+  const barH = 16;
 
   for (let i = 0; i < products.length; i++) {
     const pos = i % perPage;
@@ -328,11 +317,15 @@ export async function buildQrCardsPdf(products: QrCardProduct[]): Promise<Buffer
     const x = margin + (pos % columns) * cardW;
     const y = margin + Math.floor(pos / columns) * cardH;
     const inner = cardW - pad * 2;
-    const payload = (p.ref || p.id).trim();
+    const bc = code128((p.ref || p.id).trim());
+    const moduleW = Math.min(0.4, inner / (bc.width + 20));
+    drawCode128(doc, bc.text, x + (cardW - bc.width * moduleW) / 2, y + pad + 2, moduleW, barH, [0, 0, 0]);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(30, 22, 48);
+    doc.text(bc.text, x + cardW / 2, y + pad + 2 + barH + 3.8, { align: "center" });
 
-    drawQrVector(doc, payload, x + (cardW - qr) / 2, y + pad, qr);
-
-    let ty = y + pad + qr + 5;
+    let ty = y + pad + 2 + barH + 11;
     doc.setTextColor(30, 22, 48);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
@@ -347,11 +340,7 @@ export async function buildQrCardsPdf(products: QrCardProduct[]): Promise<Buffer
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.setTextColor(194, 24, 91);
-    doc.text(formatTnd(p.PrixVente), x + cardW / 2, y + cardH - pad - 4, { align: "center" });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    doc.setTextColor(107, 100, 120);
-    if (p.ref) doc.text(p.ref, x + cardW / 2, y + cardH - pad + 0.5, { align: "center" });
+    doc.text(formatTnd(p.PrixVente), x + cardW / 2, y + cardH - pad - 1, { align: "center" });
   }
   if (!products.length) {
     doc.setFontSize(12);

@@ -9,7 +9,7 @@ import {
   Package,
   PackagePlus,
   Plus,
-  QrCode,
+  Barcode,
   Tag,
   UserRound,
   CircleDot,
@@ -372,7 +372,7 @@ export default function ProductsList({
             <SheetTile icon={FileSpreadsheet} tone="green" label="Export Excel" loading={busy === 'xlsx'} onClick={() => void download('xlsx', exportPath('products', filterParams), 'produits.xlsx')} />
             <SheetTile icon={FileText} tone="pink" label="Liste en PDF" loading={busy === 'pdf'} onClick={() => void download('pdf', '/products/export/pdf', 'produits.pdf')} />
             <SheetTile icon={Download} label="Télécharger CSV" loading={busy === 'csv'} onClick={() => void download('csv', '/products/export/csv', 'produits.csv')} />
-            <SheetTile icon={QrCode} label="Étiquettes QR à imprimer" onClick={() => (setPicker(null), setLabelTarget({ path: `/products/export/qr-cards/pdf${qs(filterParams)}`, filename: 'etiquettes-produits', subtitle: 'Tous les produits de la liste (filtres appliqués)' }))} />
+            <SheetTile icon={Barcode} label="Étiquettes code-barres à imprimer" onClick={() => (setPicker(null), setLabelTarget({ path: `/products/export/qr-cards/pdf${qs(filterParams)}`, filename: 'etiquettes-produits', subtitle: 'Tous les produits de la liste (filtres appliqués)' }))} />
           </div>
         </SheetSection>
       </BottomSheet>

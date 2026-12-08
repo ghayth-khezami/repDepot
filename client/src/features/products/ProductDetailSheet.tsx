@@ -6,7 +6,7 @@ import PhotoCarousel from '../../components/PhotoCarousel';
 import OrderBadge from './OrderBadge';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Camera, ChevronLeft, MoreHorizontal, Package, Pencil, Printer, QrCode, ShoppingCart, Trash2, Truck, Instagram } from 'lucide-react';
+import { Camera, ChevronLeft, MoreHorizontal, Package, Pencil, Printer, Barcode, ShoppingCart, Trash2, Truck, Instagram } from 'lucide-react';
 import { useGetProductQuery } from '../../store/api/productApi';
 import { uploadUrl } from '../../lib/apiBase';
 import { formatTnd, splitCommission, toMillimes } from '../../lib/money';
@@ -255,7 +255,7 @@ export default function ProductDetailSheet({
             ) : null}
             <BottomSheet open={menu} onClose={() => setMenu(false)} title="Actions">
               <SheetAction icon={Instagram} tone="pink" label="Story Instagram" hint="Visuel du produit + lien à coller" onClick={() => (setMenu(false), setStory(true))} />
-              <SheetAction icon={QrCode} tone="violet" label="Étiquette QR" hint="Imprimante d'étiquettes ou feuille A4" onClick={() => (setMenu(false), setLabels('one'))} />
+              <SheetAction icon={Barcode} tone="violet" label="Étiquette code-barres" hint="Imprimante d'étiquettes ou feuille A4" onClick={() => (setMenu(false), setLabels('one'))} />
               {p.depositRequest ? (
                 <SheetAction icon={Printer} label="Étiquettes du contrat" hint={p.depositRequest.contractNumber ?? undefined} onClick={() => (setMenu(false), setLabels('lot'))} />
               ) : null}

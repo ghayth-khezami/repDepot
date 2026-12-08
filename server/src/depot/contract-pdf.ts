@@ -1,5 +1,6 @@
 import * as jsPDF from "jspdf";
-import * as QRCode from "qrcode";
+import { drawCode128 } from "../common/barcode-label.util";
+import { code128 } from "../common/code128";
 import * as fs from "fs";
 import { join } from "path";
 import { formatTnd } from "../common/utils/money";
@@ -186,23 +187,27 @@ export async function buildContractPdf(data: ContractPdfData): Promise<Buffer> {
   doc.text(`N° ${data.contractNumber}  ·  ${frDate(data.createdAt)}`, PAGE_W / 2, y + 13, { align: "center" });
   y += 21;
 
-  // Parties (left) + global QR (right)
-  const qrSize = 34; // ≥ 30 mm, error-correction M
+  // Parties (left) + contract barcode (right): the douchette reads the contract number → déposant's suivi.
+  const qrSize = 50; // block width
   const qrX = PAGE_W - MARGIN - qrSize;
   const qrY = y - 3;
-  const qr = await QRCode.toDataURL(data.trackingUrl, { errorCorrectionLevel: "M", margin: 1, width: 600 });
-  doc.addImage(qr, "PNG", qrX, qrY, qrSize, qrSize, undefined, "FAST");
-  doc.setFontSize(7.5);
+  const bc = code128(data.contractNumber);
+  const moduleW = Math.min(0.33, qrSize / (bc.width + 20));
+  const barH = 14;
+  drawCode128(doc, bc.text, qrX + (qrSize - bc.width * moduleW) / 2, qrY, moduleW, barH, [0, 0, 0]);
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
   doc.setTextColor(...INK);
-  doc.text("Scannez pour suivre vos articles", qrX + qrSize / 2, qrY + qrSize + 3.5, { align: "center" });
+  doc.text(bc.text, qrX + qrSize / 2, qrY + barH + 4, { align: "center" });
+  doc.setFontSize(7.5);
+  doc.text("Suivez vos articles en ligne :", qrX + qrSize / 2, qrY + barH + 9, { align: "center" });
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...MUTED);
   doc.setFontSize(6.5);
   // Domain/path on one line, token on the next: readable and typeable by hand.
   const short = shortLink(data.trackingUrl);
   const cut = short.lastIndexOf("/") + 1;
-  doc.text([short.slice(0, cut), short.slice(cut)], qrX + qrSize / 2, qrY + qrSize + 7, { align: "center" });
+  doc.text([short.slice(0, cut), short.slice(cut)], qrX + qrSize / 2, qrY + barH + 12.5, { align: "center" });
 
   const labelX = MARGIN;
   const valueX = MARGIN + 30;
@@ -243,7 +248,7 @@ export async function buildContractPdf(data: ContractPdfData): Promise<Buffer> {
   if (data.deposant.rib) line("RIB :", data.deposant.rib);
   line("Durée :", `${data.durationMonths} mois — jusqu'au ${frDate(data.expiresAt)}`);
 
-  y = Math.max(y + 2, qrY + qrSize + 12);
+  y = Math.max(y + 2, qrY + barH + 18);
   doc.setDrawColor(...LINE);
   doc.setLineWidth(0.4);
   doc.line(MARGIN, y, PAGE_W - MARGIN, y);

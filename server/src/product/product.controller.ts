@@ -310,37 +310,37 @@ export class ProductController {
   @Get("export/qr/pdf")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: "Export one QR code per product" })
+  @ApiOperation({ summary: "Export one barcode per product" })
   async exportQrPdf(@Res() res: Response) {
     const products = await this.productService.findAllForQrExport();
     const buffer = await buildProductQrPdf(products);
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", "attachment; filename=produits-qr.pdf");
+    res.setHeader("Content-Disposition", "attachment; filename=produits-codes-barres.pdf");
     res.send(buffer);
   }
 
   @Get("export/qr-cards/pdf")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: "QR labels for the products matching the filters: A4 sheet (3×4) or label roll (?format=50x30)" })
+  @ApiOperation({ summary: "Barcode labels for the products matching the filters: A4 sheet (3×4) or label roll (?format=50x30)" })
   async exportQrCards(@Query() query: LabelExportQueryDto, @Res() res: Response) {
     const { format, ...filters } = query;
     const products = await this.productService.findForQrCards(filters);
     const buffer = await buildProductLabels(products, format);
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${format && format !== "a4" ? `etiquettes-${format}` : "qr-produits"}.pdf"`);
+    res.setHeader("Content-Disposition", `attachment; filename="${format && format !== "a4" ? `etiquettes-${format}` : "etiquettes-produits"}.pdf"`);
     res.send(buffer);
   }
 
   @Get(":id/qr-card/pdf")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: "QR card for one product (same card format as the sheet)" })
+  @ApiOperation({ summary: "Barcode label for one product (same card format as the sheet)" })
   async exportOneQrCard(@Param("id") id: string, @Query("format") format: string | undefined, @Res() res: Response) {
     const p = await this.productService.findOne(id);
     const buffer = await buildProductLabels([{ id: p.id, ref: p.ref, productName: p.productName, description: p.description, PrixVente: p.PrixVente }], format);
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="qr-${(p.ref || p.id).replace(/[^\w-]/g, "")}.pdf"`);
+    res.setHeader("Content-Disposition", `attachment; filename="etiquette-${(p.ref || p.id).replace(/[^\w-]/g, "")}.pdf"`);
     res.send(buffer);
   }
 
@@ -355,7 +355,7 @@ export class ProductController {
   @Get("lookup/:code")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: "Admin: find product by QR payload, id, ref (P-00012 / 12) or barcode" })
+  @ApiOperation({ summary: "Admin: find product by scanned barcode, id, ref (P-00012 / 12) or barcode" })
   async lookup(@Param("code") code: string) {
     const product = await this.productService.lookup(code);
     // Scanner: does this article already have its order? (→ "Vendu / Payé" asks for the order if not)
@@ -377,7 +377,7 @@ export class ProductController {
   async exportSingleLabelPdf(@Param("id") id: string, @Res() res: Response) {
     const product = await this.productService.findOne(id);
     if (product.isDepot) {
-      throw new BadRequestException("Article de dépôt : son QR est déjà imprimé avec le contrat (réimprimez les étiquettes du contrat).");
+      throw new BadRequestException("Article de dépôt : son code-barres est déjà imprimé avec le contrat (réimprimez les étiquettes du contrat).");
     }
     const buffer = buildSingleProductLabelPdf({
       productName: product.productName,

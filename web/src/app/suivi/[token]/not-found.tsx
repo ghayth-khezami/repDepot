@@ -12,7 +12,7 @@ export default function SuiviNotFound() {
       </span>
       <h1 className="text-2xl font-black text-bd-ink">Lien de suivi introuvable</h1>
       <p className="text-sm font-bold text-bd-muted">
-        Ce lien n&apos;existe pas ou a été mal recopié. Scannez à nouveau le QR code de votre contrat, ou appelez-nous.
+        Ce lien n&apos;existe pas ou a été mal recopié. Vérifiez le lien imprimé sur votre contrat (ou reçu par WhatsApp), ou appelez-nous.
       </p>
       <a href={`tel:${STORE_PHONE_TEL}`} className="inline-flex min-h-[48px] items-center rounded-full bg-grad-pink-strong px-6 font-black text-white shadow-glow-pink">
         Appeler la boutique · {STORE_PHONE_DISPLAY}

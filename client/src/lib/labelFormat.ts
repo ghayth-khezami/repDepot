@@ -1,5 +1,5 @@
 /**
- * Print format of the QR labels, remembered on this device.
+ * Print format of the barcode labels, remembered on this device.
  *  - "50x30" (mm): a roll of adhesive labels for the thermal printer (TSC TE200) → one label per PDF page;
  *  - "a4": A4 sheet of 12 cards (normal printer, cut with scissors).
  */

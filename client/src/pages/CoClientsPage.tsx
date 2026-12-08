@@ -241,7 +241,7 @@ const CoClientsPage = () => {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe <span className="text-gray-400">(optionnel — le suivi se fait par le QR du contrat)</span></label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe <span className="text-gray-400">(optionnel — le suivi se fait par le lien du contrat)</span></label>
             <div className="flex gap-2">
               <input
                 type="text"

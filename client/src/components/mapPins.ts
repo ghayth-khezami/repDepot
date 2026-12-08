@@ -74,3 +74,37 @@ export function personIcon(gender: Gender, label?: string, alert?: PinAlert, shi
     popupAnchor: [shiftX, -FIGURE_H + 4],
   });
 }
+
+/** Shop storefront illustration (awning + window + door), same soft 3D style as the order bag. */
+export function shopSvg(px = 56): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${px}" height="${px}" aria-hidden="true">
+<defs>
+<linearGradient id="shw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDE9FE"/></linearGradient>
+<linearGradient id="sha" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F472B6"/><stop offset="1" stop-color="#DB2777"/></linearGradient>
+<linearGradient id="shd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
+<linearGradient id="shg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E0F2FE"/><stop offset="1" stop-color="#BAE6FD"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="58.5" rx="22" ry="3.5" fill="#1E1B4B" opacity=".18"/>
+<rect x="10" y="24" width="44" height="33" rx="3" fill="url(#shw)" stroke="#C4B5FD" stroke-width="1.5"/>
+<path d="M7 14h50l-2.5 12H9.5z" fill="url(#sha)"/>
+<path d="M7 14h50v-2.5a3.5 3.5 0 0 0-3.5-3.5h-43A3.5 3.5 0 0 0 7 11.5z" fill="#6D28D9"/>
+<path d="M9.5 26a4.2 4.2 0 0 0 8.4 0a4.2 4.2 0 0 0 8.4 0a4.2 4.2 0 0 0 8.4 0a4.2 4.2 0 0 0 8.4 0a4.2 4.2 0 0 0 8.4 0a4.2 4.2 0 0 0 2.5 0" fill="#fff" opacity=".95"/>
+<path d="M17.9 14l-1.6 12M26.3 14l-.8 12M34.7 14v12M43.1 14l.8 12" stroke="#fff" stroke-width="2.6" opacity=".55"/>
+<rect x="14" y="34" width="18" height="13" rx="2" fill="url(#shg)" stroke="#93C5FD" stroke-width="1.2"/>
+<path d="M16 44l5-6M20 45l7-8" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
+<rect x="37" y="34" width="12" height="23" rx="2" fill="url(#shd)"/>
+<circle cx="46" cy="46" r="1.3" fill="#fff"/>
+</svg>`;
+}
+
+/** The shop on the order map: storefront + the number of in-shop sales under it (one pin for all of them). */
+export function shopIcon(count: number) {
+  const label = `${count} vente${count > 1 ? 's' : ''}`;
+  return L.divIcon({
+    className: 'bd-person-pin bd-shop-pin',
+    html: `<div class="bd-person-pin__wrap bd-shop-pin__wrap">${shopSvg(56)}<span class="bd-shop-pin__count">${esc(label)}</span></div>`,
+    iconSize: [84, 86],
+    iconAnchor: [42, 60],
+    popupAnchor: [0, -56],
+  });
+}

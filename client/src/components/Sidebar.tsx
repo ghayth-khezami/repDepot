@@ -11,7 +11,7 @@ import {
   MessageSquare,
   Mail,
   ShieldCheck,
-  QrCode,
+  ScanBarcode,
   Users,
   UserRound,
   Settings2,
@@ -44,7 +44,7 @@ export const mainItems: NavItem[] = [
 
 /** "Plus" accordion. Coups de cœur = the ♥ on each product (no separate page in the menu). */
 export const moreItems: NavItem[] = [
-  { path: '/scan', label: 'Scanner QR', icon: QrCode },
+  { path: '/scan', label: 'Scanner', icon: ScanBarcode },
   { path: '/youtube', label: 'Boutique & YouTube', icon: Settings2 },
   { path: '/horaires', label: 'Horaires', icon: Clock },
   { path: '/avis-clients', label: 'Avis clients', icon: MessageSquare },

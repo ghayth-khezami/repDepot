@@ -17,7 +17,7 @@ import ContractView from '../features/depot/ContractView';
 const STEPS = [
   { label: 'Déposant', hint: 'Prénom, nom, téléphone' },
   { label: 'Articles', hint: 'Facultatif' },
-  { label: 'Contrat', hint: 'PDF & QR de suivi' },
+  { label: 'Contrat', hint: 'PDF & code-barres' },
 ];
 
 export default function NouveauDepotPage() {

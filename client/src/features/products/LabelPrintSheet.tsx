@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
-import QRCode from 'qrcode';
+import { useState } from 'react';
 import { Check, ChevronDown, Download, FileText, Printer, Ruler } from 'lucide-react';
 import { BottomSheet } from '../../components/ui';
+import Barcode from '../../components/Barcode';
 import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
 import { printPdf } from '../../lib/printPdf';
@@ -23,7 +23,7 @@ export interface LabelTarget {
   sample?: LabelSample;
 }
 
-/** One product's label (same QR = its unique ref, wherever it is printed from). */
+/** One product's label (same barcode = its unique ref, wherever it is printed from). */
 export function productLabelTarget(p: { id: string; ref?: string | null; productName: string; description?: string | null; PrixVente: number | string }): LabelTarget {
   return {
     path: `/products/${p.id}/qr-card/pdf`,
@@ -33,7 +33,7 @@ export function productLabelTarget(p: { id: string; ref?: string | null; product
   };
 }
 
-/** All the articles of one contract (same QR codes as each product's own label). */
+/** All the articles of one contract (same barcodes as each product's own label). */
 export function contractLabelTarget(c: { id: string; contractNumber?: string | null }, count?: number): LabelTarget {
   return {
     path: `/depots/${c.id}/labels.pdf`,
@@ -44,34 +44,17 @@ export function contractLabelTarget(c: { id: string; contractNumber?: string | n
 
 const DEFAULT_SAMPLE: LabelSample = { name: 'Poussette Chicco Liteway', description: 'Pliable, habillage pluie, très bon état', price: '185,00 TND', ref: 'D-12-03' };
 
-/** Real QR (same payload as the printed one) drawn as SVG squares. */
-function QrSvg({ value, className, size }: { value: string; className?: string; size?: number }) {
-  const cells = useMemo(() => {
-    const qr = QRCode.create(value || '-', { errorCorrectionLevel: 'M' });
-    const n = qr.modules.size;
-    const out: Array<[number, number]> = [];
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.get(r, c)) out.push([c, r]);
-    return { n, out };
-  }, [value]);
-  return (
-    <svg viewBox={`0 0 ${cells.n} ${cells.n}`} className={className} style={size ? { width: size, height: size } : undefined} shapeRendering="crispEdges" aria-hidden>
-      {cells.out.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill="#000" />
-      ))}
-    </svg>
-  );
-}
-
-/** Miniature of the printed label, at the real proportions. */
+/** Miniature of the printed label, at the real proportions (same layout as the server PDF). */
 function LabelPreview({ format, sample }: { format: LabelFormat; sample: LabelSample }) {
   const size = parseSize(format);
+  const code = sample.ref || 'BD';
   if (!size) {
     // A4 sheet of 12 cards
     return (
       <div className="mx-auto grid aspect-[210/297] w-[150px] grid-cols-3 grid-rows-4 gap-[3px] rounded-md bg-white p-[7px] shadow-lg ring-1 ring-black/10">
         {Array.from({ length: 12 }, (_, i) => (
-          <div key={i} className="flex flex-col items-center justify-center gap-[2px] rounded-[2px] border border-dashed border-violet-200">
-            <QrSvg value={sample.ref || 'BD'} className="h-[18px] w-[18px]" />
+          <div key={i} className="flex flex-col items-center justify-center gap-[2px] rounded-[2px] border border-dashed border-violet-200 px-[3px]">
+            <Barcode value={code} className="h-[10px] w-full" />
             <span className="h-[2px] w-3/4 rounded bg-slate-800" />
             <span className="h-[2px] w-1/2 rounded bg-pink-600" />
           </div>
@@ -81,27 +64,32 @@ function LabelPreview({ format, sample }: { format: LabelFormat; sample: LabelSa
   }
   const px = Math.min(250 / size.w, 140 / size.h); // px per mm
   const pad = Math.min(3, Math.max(1.5, size.h * 0.07));
-  const qr = Math.min(size.h - 2 * pad, size.w * 0.46);
   const nameFs = Math.min(14, Math.max(6.5, size.h * 0.3)) * 0.3528 * px;
+  const barH = Math.min(22, Math.max(5, size.h * 0.34)) * px;
   return (
     <div
-      className="relative flex overflow-hidden rounded-[6px] bg-white text-black shadow-[0_10px_24px_rgba(15,10,40,0.22)] ring-1 ring-black/10"
-      style={{ width: size.w * px, height: size.h * px, padding: pad * px, gap: Math.min(3, size.w * 0.04) * px }}
+      className="relative flex flex-col overflow-hidden rounded-[6px] bg-white text-black shadow-[0_10px_24px_rgba(15,10,40,0.22)] ring-1 ring-black/10"
+      style={{ width: size.w * px, height: size.h * px, padding: pad * px }}
     >
-      <QrSvg value={sample.ref || 'BD'} size={qr * px} className="shrink-0 self-center" />
-      <div className="flex min-w-0 flex-1 flex-col leading-[1.15]" style={{ fontSize: nameFs }}>
-        {size.h >= 24 ? <span className="truncate font-black" style={{ fontSize: nameFs * 0.62 }}>BÉBÉ-DÉPÔT</span> : null}
-        <span className="line-clamp-2 font-extrabold">{sample.name}</span>
+      <div className="flex min-h-0 flex-1 flex-col leading-[1.15]" style={{ fontSize: nameFs }}>
+        <div className="flex items-start justify-between gap-1">
+          <span className="line-clamp-2 min-w-0 font-extrabold">{sample.name}</span>
+          <span className="shrink-0 font-black" style={{ fontSize: nameFs * 1.25 }}>
+            {sample.price}
+          </span>
+        </div>
         {sample.description ? (
           <span className="line-clamp-2 text-black/75" style={{ fontSize: nameFs * 0.72 }}>
             {sample.description}
           </span>
         ) : null}
-        <span className="mt-auto truncate font-black" style={{ fontSize: nameFs * 1.3 }}>
-          {sample.price}
-        </span>
-        {sample.ref ? <span style={{ fontSize: nameFs * 0.62 }}>{sample.ref}</span> : null}
       </div>
+      <div className="mx-auto w-[78%] shrink-0" style={{ height: barH }}>
+        <Barcode value={code} className="h-full w-full" />
+      </div>
+      <span className="shrink-0 text-center font-bold leading-none" style={{ fontSize: nameFs * 0.7, marginTop: 0.6 * px }}>
+        {code}
+      </span>
     </div>
   );
 }
@@ -179,7 +167,7 @@ export default function LabelPrintSheet({
   const size = parseSize(format);
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="Imprimer les étiquettes QR" wide>
+    <BottomSheet open={open} onClose={onClose} title="Imprimer les étiquettes code-barres" wide>
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         {/* Printer + label coming out */}
         <div className="flex flex-col items-center justify-center rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.18),transparent_70%)] px-3 pb-4 pt-2">

@@ -47,6 +47,11 @@ export class StatsQueryDto {
   @Min(1)
   page?: number;
 
+  @ApiPropertyOptional({ description: "Order map: in-shop sales only, or every order except them", enum: ["only", "exclude"] })
+  @IsOptional()
+  @IsEnum(["only", "exclude"])
+  surPlace?: "only" | "exclude";
+
   @ApiPropertyOptional({ description: "Map points per page (max 100)", example: 50 })
   @IsOptional()
   @Type(() => Number)

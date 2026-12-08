@@ -63,7 +63,7 @@ export default function DepotChoiceSheet({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-extrabold">Nouveau contrat</span>
-          <span className="block text-xs font-semibold text-white/85">Nouveau QR de suivi, nouvelle fiche de dépôt</span>
+          <span className="block text-xs font-semibold text-white/85">Nouveau contrat, nouvelle fiche de dépôt</span>
         </span>
         <ChevronRight size={20} aria-hidden />
       </button>

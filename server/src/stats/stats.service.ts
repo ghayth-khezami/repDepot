@@ -7,6 +7,7 @@ const SHOP_POSITION = {
   lng: Number(process.env.SHOP_LNG) || 10.076949,
 };
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 
 export interface StatsQueryDto {
@@ -17,6 +18,7 @@ export interface StatsQueryDto {
   year?: number;
   page?: number;
   limit?: number;
+  surPlace?: "only" | "exclude";
 }
 
 @Injectable()
@@ -461,9 +463,19 @@ export class StatsService {
     const where = this.buildWhereClause(query);
     const limit = Math.min(query.limit ?? 50, 100);
     const page = query.page ?? 1;
-    const filter = { ...where.command, adresseLivraison: { not: "" } };
-    const [total, commands] = await Promise.all([
+    const base: Prisma.CommandWhereInput = { ...where.command, adresseLivraison: { not: "" } };
+    // In-shop sales all sit on the shop: the map shows them as one shop pin (`surPlace=exclude` + meta.surPlaceTotal)
+    // and lists them on demand (`surPlace=only`, 10 per page).
+    const walkIn: Prisma.CommandWhereInput = { commandDetails: { some: { client: { email: WALK_IN_EMAIL } } } };
+    const filter: Prisma.CommandWhereInput =
+      query.surPlace === "only"
+        ? { AND: [base, walkIn] }
+        : query.surPlace === "exclude"
+          ? { AND: [base, { NOT: walkIn }] }
+          : base;
+    const [total, surPlaceTotal, commands] = await Promise.all([
       this.prisma.command.count({ where: filter }),
+      this.prisma.command.count({ where: { AND: [base, walkIn] } }),
       this.prisma.command.findMany({
         where: filter,
         orderBy: { createdAt: "desc" },
@@ -475,11 +487,13 @@ export class StatsService {
           createdAt: true,
           PrixVente: true,
           status: true,
+          productsNumber: true,
           commandDetails: {
-            take: 1,
+            orderBy: { createdAt: "asc" },
             select: {
               client: { select: { firstName: true, lastName: true, email: true } },
               coClient: { select: { firstName: true, lastName: true } },
+              product: { select: { productName: true, ref: true } },
             },
           },
         },
@@ -496,6 +510,8 @@ export class StatsService {
         status: cmd.status,
         pending: cmd.status === "NOT_DELIVERED" || cmd.status === "ACCEPTED",
         surPlace,
+        itemsCount: cmd.commandDetails.length || cmd.productsNumber,
+        products: cmd.commandDetails.slice(0, 4).map((x) => x.product.productName),
         // In-shop sale: exactly on the shop's Google Maps pin.
         ...(surPlace ? SHOP_POSITION : {}),
         client: surPlace
@@ -507,7 +523,10 @@ export class StatsService {
               : "N/A",
       };
     });
-    return { data, meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)), surPlaceTotal, shop: SHOP_POSITION },
+    };
   }
 
   /** Dépôt-vente KPIs for the dashboard (period = contract / sale dates). */
@@ -558,10 +577,21 @@ export class StatsService {
     const date = this.buildDateFilter(query);
     const limit = Math.min(query.limit ?? 50, 100);
     const page = query.page ?? 1;
-    const where = {
+    // A dépôt stays on the map while it is running: signed in the period, or signed before and
+    // still holding articles on sale / sold but not paid yet.
+    const where: Prisma.DepositRequestWhereInput = {
       contractNumber: { not: null },
       coClient: { OR: [{ lat: { not: null } }, { address: { not: "" } }] },
-      ...(date ? { createdAt: date } : {}),
+      ...(date
+        ? {
+            createdAt: { lte: date.lte },
+            OR: [
+              { createdAt: { gte: date.gte } },
+              { products: { some: { status: "EN_VENTE" } } },
+              { products: { some: { status: "VENDU", payoutStatus: { not: "PAYE" } } } },
+            ],
+          }
+        : {}),
     };
     const [total, rows] = await Promise.all([
       this.prisma.depositRequest.count({ where }),

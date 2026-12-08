@@ -93,7 +93,7 @@ export default function QrScannerPage() {
   const [lastResult, setLastResult] = useState<'ok' | 'ko' | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const busyRef = useRef(false);
-  const [status, setStatus] = useState('Présentez le QR ou le code-barres du produit.');
+  const [status, setStatus] = useState('Présentez le code-barres du produit.');
   const [cameraOk, setCameraOk] = useState(true);
   const [product, setProduct] = useState<Product | null>(null);
   const [code, setCode] = useState('');
@@ -149,10 +149,11 @@ export default function QrScannerPage() {
     [lookup],
   );
 
-  /** A scan/entry is either a contract QR (→ déposant suivi) or a product code. */
+  /** A scan/entry is either a contract barcode « DV-2026-0143 » / suivi link (→ déposant suivi) or a product code. */
   const handle = useCallback(
     async (raw: string) => {
-      const token = raw.match(/\/suivi\/([A-Za-z0-9_-]{16,})/)?.[1];
+      const contract = raw.trim().match(/^DV-\d{4}-\d+$/i)?.[0]?.toUpperCase();
+      const token = contract ?? raw.match(/\/suivi\/([A-Za-z0-9_-]{16,})/)?.[1];
       if (token) {
         setError(null);
         scanBeep(true);
@@ -185,7 +186,7 @@ export default function QrScannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanned, scannedAt]);
 
-  // Camera: zxing decodes QR + EAN/Code128 from the video in every browser (no BarcodeDetector needed).
+  // Camera: zxing decodes Code 128 / EAN barcodes from the video in every browser (no BarcodeDetector needed).
   useEffect(() => {
     if (mode !== 'camera' || suiviToken || product) return;
     let cancelled = false;
@@ -215,7 +216,7 @@ export default function QrScannerPage() {
             window.setTimeout(() => setFlash(false), 450);
             void handleRef.current(value).finally(() => {
               busyRef.current = false;
-              setStatus('Présentez le QR ou le code-barres.');
+              setStatus('Présentez le code-barres.');
             });
           },
         );
@@ -224,7 +225,7 @@ export default function QrScannerPage() {
           return;
         }
         setCameraOk(true);
-        setStatus('Présentez le QR ou le code-barres.');
+        setStatus('Présentez le code-barres.');
       } catch {
         if (cancelled) return;
         setCameraOk(false);
@@ -292,7 +293,7 @@ export default function QrScannerPage() {
         <div className="min-w-0">
           <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-bd-pink-strong">Scanner</p>
           <h1 className="text-3xl font-black text-bd-ink">{mode === 'choose' ? 'Comment scanner ?' : mode === 'douchette' ? 'Douchette' : 'Caméra'}</h1>
-          <p className="text-sm text-bd-muted">Étiquette produit, ou QR du contrat pour le suivi du déposant.</p>
+          <p className="text-sm text-bd-muted">Code-barres d'une étiquette produit, ou celui du contrat pour le suivi du déposant.</p>
         </div>
         {mode !== 'choose' ? (
           <div className="flex flex-wrap gap-2">
@@ -352,7 +353,7 @@ export default function QrScannerPage() {
               <span className="flex items-center gap-2 text-xl font-black text-bd-ink">
                 <Camera size={22} className="text-bd-pink-strong" aria-hidden /> Continuer avec la caméra
               </span>
-              <span className="text-sm font-semibold text-bd-muted">Caméra du téléphone ou webcam du PC : visez le QR ou le code-barres.</span>
+              <span className="text-sm font-semibold text-bd-muted">Caméra du téléphone ou webcam du PC : visez le code-barres.</span>
               <StatusPill tone={camState === 'ok' ? 'ok' : camState === 'checking' ? 'off' : 'warn'}>{camLabel}</StatusPill>
               <span className="bd-mode-cta mt-auto inline-flex items-center gap-1.5 pt-2 text-sm font-extrabold text-bd-pink-strong">
                 Ouvrir la caméra <ArrowRight size={16} aria-hidden />

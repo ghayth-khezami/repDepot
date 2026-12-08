@@ -1,4 +1,4 @@
-import { Check, EyeOff, Globe, Package, QrCode } from 'lucide-react';
+import { Barcode, Check, EyeOff, Globe, Package } from 'lucide-react';
 import PhotoCarousel from '../../components/PhotoCarousel';
 import HeartButton from './HeartButton';
 import OrderBadge from './OrderBadge';
@@ -84,8 +84,8 @@ export default function ProductGridCard({
             <button type="button" onClick={open} className="bd-focus min-w-0 flex-1 truncate rounded text-left text-[10px] font-extrabold uppercase tracking-wide text-bd-muted">
               {p.ref ?? ''}
             </button>
-            <button type="button" aria-label={`Étiquette QR de ${p.productName}`} title="Étiquette QR" onClick={onLabels} className="bd-focus -my-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-bd-violet hover:bg-bd-lilac/60">
-              <QrCode size={15} aria-hidden />
+            <button type="button" aria-label={`Étiquette code-barres de ${p.productName}`} title="Étiquette code-barres" onClick={onLabels} className="bd-focus -my-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-bd-violet hover:bg-bd-lilac/60">
+              <Barcode size={15} aria-hidden />
             </button>
           </div>
           <button type="button" onClick={open} className="bd-focus min-w-0 rounded-lg text-left">
@@ -123,12 +123,12 @@ export default function ProductGridCard({
             <HeartButton productId={p.id} name={p.productName} />
             <button
               type="button"
-              aria-label={`Étiquette QR de ${p.productName}`}
-              title="Étiquette QR"
+              aria-label={`Étiquette code-barres de ${p.productName}`}
+              title="Étiquette code-barres"
               onClick={onLabels}
               className="bd-focus flex h-10 w-10 items-center justify-center rounded-xl text-bd-violet hover:bg-bd-lilac/60"
             >
-              <QrCode size={18} aria-hidden />
+              <Barcode size={18} aria-hidden />
             </button>
           </div>
         </div>

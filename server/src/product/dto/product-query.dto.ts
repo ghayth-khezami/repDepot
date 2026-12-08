@@ -104,7 +104,7 @@ export class ProductQueryDto extends PaginationDto {
   missing?: "photo" | "surcharge" | "category";
 }
 
-/** QR labels export: same filters + the print format ("a4" sheet, or a label roll like "50x30" in mm). */
+/** Barcode labels export: same filters + the print format ("a4" sheet, or a label roll like "50x30" in mm). */
 export class LabelExportQueryDto extends ProductQueryDto {
   @ApiPropertyOptional({ description: "Format : a4 (12 cartes) ou LxH en mm pour un rouleau d'étiquettes, ex. 50x30" })
   @IsOptional()

@@ -2,7 +2,6 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Res, 
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { UserRole } from "@prisma/client";
 import { Response } from "express";
-import * as QRCode from "qrcode";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { RolesGuard } from "../auth/roles.guard";
 import { Roles } from "../auth/roles.decorator";
@@ -44,7 +43,7 @@ export class DepotController {
   }
 
   @Get("deposants/by-token/:token")
-  @ApiOperation({ summary: "Déposant overview from a scanned contract QR token" })
+  @ApiOperation({ summary: "Déposant overview from a scanned contract barcode (DV-2026-0143) or a /suivi token" })
   byToken(@Param("token") token: string) {
     return this.depotService.deposantByToken(token);
   }
@@ -93,7 +92,7 @@ export class DepotController {
   }
 
   @Get("depots/:id/contract.pdf")
-  @ApiOperation({ summary: "Contract PDF with the global tracking QR (409 if refs cannot be ensured)" })
+  @ApiOperation({ summary: "Contract PDF with the contract barcode + tracking link (409 if refs cannot be ensured)" })
   async contractPdf(
     @Param("id", ParseUUIDPipe) id: string,
     @Query("inline") inline: string | undefined,
@@ -103,18 +102,8 @@ export class DepotController {
     sendPdf(res, buffer, filename, inline === "1");
   }
 
-  @Get("depots/:id/qr.svg")
-  @ApiOperation({ summary: "Global tracking QR as SVG (admin preview; same payload as the PDF)" })
-  async qrSvg(@Param("id", ParseUUIDPipe) id: string, @Res() res: Response) {
-    const { trackingUrl } = await this.depotService.getContract(id);
-    const svg = await QRCode.toString(trackingUrl, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
-    res.setHeader("Content-Type", "image/svg+xml");
-    res.setHeader("Cache-Control", "private, max-age=3600");
-    res.send(svg);
-  }
-
   @Get("depots/:id/labels.pdf")
-  @ApiOperation({ summary: "Per-article QR labels for this contract: A4 sheet, or label roll with ?format=50x30" })
+  @ApiOperation({ summary: "Per-article barcode labels for this contract: A4 sheet, or label roll with ?format=50x30" })
   async labelsPdf(@Param("id", ParseUUIDPipe) id: string, @Query("format") format: string | undefined, @Res() res: Response) {
     const products = await this.depotService.labelProducts(id);
     const buffer = await buildProductLabels(products, format);

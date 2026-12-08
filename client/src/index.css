@@ -467,6 +467,11 @@ html.dark body {
 .bd-person-pin__wrap--figure { filter: drop-shadow(0 4px 6px rgba(76, 29, 149, 0.3)); }
 .bd-person-pin__wrap--figure img { display: block; height: 72px; width: auto; user-select: none; }
 .bd-person-pin__name--full { margin-top: 2px; max-width: 78px; white-space: normal; text-align: center; line-height: 1.2; padding: 2px 7px; font-size: 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; border-radius: 10px; }
+/* Shop pin (order map): storefront + count of in-shop sales, clickable */
+.bd-shop-pin { cursor: pointer; }
+.bd-shop-pin__wrap { filter: drop-shadow(0 6px 10px rgba(76, 29, 149, 0.3)); transition: transform .15s ease; }
+.bd-shop-pin:hover .bd-shop-pin__wrap { transform: translateY(-2px) scale(1.04); }
+.bd-shop-pin__count { margin-top: -2px; border-radius: 9999px; background: linear-gradient(90deg, #7C3AED, #DB2777); padding: 2px 9px; font: 800 12px/1.4 system-ui, sans-serif; color: #fff; white-space: nowrap; box-shadow: 0 3px 8px rgba(124, 58, 237, 0.35); }
 /* alert glow on the ground, at the feet (more specific than .bd-pin-alert below) */
 .bd-person-pin__wrap--figure .bd-pin-alert--figure { top: 70px; width: 50px; height: 16px; margin: -8px 0 0 -25px; }
 
