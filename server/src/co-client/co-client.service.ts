@@ -105,7 +105,7 @@ export class CoClientService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         include: {
           user: { select: { id: true, role: true } },
           _count: { select: { products: true, depositRequests: true } },

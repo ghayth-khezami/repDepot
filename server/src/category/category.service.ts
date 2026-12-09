@@ -53,7 +53,7 @@ export class CategoryService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
         include: { _count: { select: { products: true } } },
       }),
       this.prisma.category.count({ where }),

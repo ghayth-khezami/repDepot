@@ -8,7 +8,7 @@ import { BottomSheet } from './ui';
  * Installs the backoffice as an app (icon on the home screen, full screen).
  * Android/Chrome: native prompt. iPhone/iPad: step-by-step sheet (Safari has no install API).
  */
-export default function InstallAppButton({ variant = 'row', className }: { variant?: 'row' | 'card'; className?: string }) {
+export default function InstallAppButton({ variant = 'row', className }: { variant?: 'row' | 'card' | 'tile'; className?: string }) {
   const app = useInstallApp();
   const [help, setHelp] = useState(false);
   if (app.installed) return null;
@@ -20,7 +20,16 @@ export default function InstallAppButton({ variant = 'row', className }: { varia
 
   return (
     <>
-      {variant === 'card' ? (
+      {variant === 'tile' ? (
+        <button
+          type="button"
+          onClick={() => void onClick()}
+          className={cn('bd-focus bd-glass flex w-[84px] flex-col items-center justify-center gap-1 rounded-[22px] border px-1.5 pb-2 pt-2.5 text-center active:scale-95', className)}
+        >
+          <Download className="h-[26px] w-[26px] text-bd-violet" aria-hidden />
+          <span className="text-[12px] font-extrabold leading-tight text-bd-ink">Installer l'app</span>
+        </button>
+      ) : variant === 'card' ? (
         <button
           type="button"
           onClick={() => void onClick()}

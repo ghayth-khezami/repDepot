@@ -372,7 +372,7 @@ export class CommandService {
             },
           },
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       }),
       this.prisma.command.count({ where }),
     ]);

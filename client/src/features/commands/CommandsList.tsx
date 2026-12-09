@@ -21,6 +21,7 @@ import {
   useDesktopPager,
   useFitGrid,
   useIsDesktop,
+  uniqueById,
   FIT_AREA,
   FIT_PAGE,
 } from '../../components/ui';
@@ -142,7 +143,7 @@ export default function CommandsList({ onOpen, onAdd, headerExtra }: { onOpen: (
   const [seg, setSeg] = useState<Seg>('all');
   const feed = useGetCommandsFeedInfiniteQuery({ search: search || undefined, status: seg === 'all' ? undefined : seg });
   const pages = feed.data?.pages as Array<{ data: Command[]; meta: { total: number; counts?: Record<string, number> } }> | undefined;
-  const rows = useMemo(() => (pages ?? []).flatMap((p) => p.data), [pages]);
+  const rows = useMemo(() => uniqueById((pages ?? []).flatMap((p) => p.data)), [pages]);
   const meta = pages?.[0]?.meta;
   const isDesktop = useIsDesktop();
   const fit = useFitGrid({ cols: (w) => (w >= 1100 ? 3 : w >= 700 ? 2 : 1), minRowHeight: 118, gap: 10 });

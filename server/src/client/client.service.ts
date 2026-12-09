@@ -54,7 +54,7 @@ export class ClientService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       }),
       this.prisma.client.count({ where }),
     ]);

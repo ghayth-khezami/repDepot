@@ -1,6 +1,5 @@
 import * as jsPDF from "jspdf";
-import { drawCode128 } from "../common/barcode-label.util";
-import { code128 } from "../common/code128";
+import { drawQr } from "../common/qr-pdf";
 import * as fs from "fs";
 import { join } from "path";
 import { formatTnd } from "../common/utils/money";
@@ -187,20 +186,20 @@ export async function buildContractPdf(data: ContractPdfData): Promise<Buffer> {
   doc.text(`N° ${data.contractNumber}  ·  ${frDate(data.createdAt)}`, PAGE_W / 2, y + 13, { align: "center" });
   y += 21;
 
-  // Parties (left) + contract barcode (right): the douchette reads the contract number → déposant's suivi.
+  // Parties (left) + QR code (right): a phone opens the déposant's suivi; the shop scanner reads the same
+  // link (→ suivi). The contract number stays printed under it.
   const qrSize = 50; // block width
   const qrX = PAGE_W - MARGIN - qrSize;
-  const qrY = y - 3;
-  const bc = code128(data.contractNumber);
-  const moduleW = Math.min(0.33, qrSize / (bc.width + 20));
-  const barH = 14;
-  drawCode128(doc, bc.text, qrX + (qrSize - bc.width * moduleW) / 2, qrY, moduleW, barH, [0, 0, 0]);
+  const qrY = y - 4;
+  const qrSide = 26;
+  drawQr(doc, data.trackingUrl, qrX + (qrSize - qrSide) / 2, qrY, qrSide, [0, 0, 0]);
+  const barH = qrSide; // block height used for the layout below
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.setTextColor(...INK);
-  doc.text(bc.text, qrX + qrSize / 2, qrY + barH + 4, { align: "center" });
+  doc.text(data.contractNumber, qrX + qrSize / 2, qrY + barH + 4, { align: "center" });
   doc.setFontSize(7.5);
-  doc.text("Suivez vos articles en ligne :", qrX + qrSize / 2, qrY + barH + 9, { align: "center" });
+  doc.text("Scannez pour suivre vos articles :", qrX + qrSize / 2, qrY + barH + 9, { align: "center" });
   doc.setFont("helvetica", "normal");
   doc.setTextColor(...MUTED);
   doc.setFontSize(6.5);

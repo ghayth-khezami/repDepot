@@ -146,9 +146,39 @@ const Sidebar = () => {
           {mainItems.map((item) => (
             <NavLink key={item.path} item={item} active={isNavActive(location.pathname, item.path)} />
           ))}
+
+          {/* Phone: the "+" sits right under the tiles and unfolds the other pages in place (accordion). */}
+          <div className="flex w-full flex-col items-center md:hidden">
+            <button
+              type="button"
+              onClick={() => setPlusOpen((v) => !v)}
+              aria-expanded={plusOpen}
+              aria-controls="bd-more-accordion"
+              aria-label={plusOpen ? 'Masquer les autres pages' : 'Plus de pages'}
+              className={cn('bd-focus bd-active flex h-14 w-14 items-center justify-center rounded-full transition duration-200 active:scale-95', inMore && 'ring-4 ring-bd-violet/25')}
+            >
+              <Plus className={cn('h-7 w-7 transition duration-300', plusOpen && 'rotate-45')} strokeWidth={2.6} aria-hidden />
+            </button>
+            <div id="bd-more-accordion" className={cn('grid w-full transition-[grid-template-rows,opacity] duration-300 ease-out', plusOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')} {...({ inert: plusOpen ? undefined : '' } as Record<string, string | undefined>)}>
+              <div className="flex min-h-0 flex-col items-center gap-3 overflow-hidden pt-3">
+                {moreItems.map((item) => (
+                  <NavLink key={item.path} item={item} active={isNavActive(location.pathname, item.path)} />
+                ))}
+                <InstallAppButton variant="tile" />
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="bd-focus bd-glass flex w-[84px] flex-col items-center justify-center gap-1 rounded-[22px] border px-1.5 pb-2 pt-2.5 text-center active:scale-95"
+                >
+                  <LogOut className="h-[26px] w-[26px] text-bd-danger" aria-hidden />
+                  <span className="text-[12px] font-extrabold leading-tight text-bd-ink">Déconnexion</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </nav>
 
-        <div className="relative flex w-full justify-center pb-6 pt-2">
+        <div className="relative flex w-full justify-center pb-6 pt-2 max-md:hidden">
           <button
             type="button"
             onClick={() => setPlusOpen((v) => !v)}

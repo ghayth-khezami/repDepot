@@ -1,6 +1,6 @@
 import type { PaginatedResponse } from '../../types';
 
-type Tag = 'User' | 'Client' | 'CoClient' | 'Category' | 'Product' | 'Command' | 'DepositRequest' | 'ClientFeedback' | 'Newsletter';
+type Tag = 'User' | 'Client' | 'CoClient' | 'Category' | 'Product' | 'Command' | 'DepositRequest' | 'ClientFeedback' | 'Newsletter' | 'SubCategory';
 
 /**
  * Infinite-scroll version of a paginated admin list (RTK infinite query: every loaded page is

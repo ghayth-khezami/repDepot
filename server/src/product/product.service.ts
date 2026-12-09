@@ -352,6 +352,9 @@ export class ProductService {
           : sort === "name_asc"
             ? { productName: "asc" as const }
             : { createdAt: "desc" as const };
+    // Tie-breaker: imported products share the same createdAt / price → without it, pages overlap
+    // (the same product on 2 pages, another one never shown).
+    const stableOrder = [orderBy, { id: "asc" as const }];
 
     // Backoffice segmented filter: Tous / Dépôts / Achats counts for the same filters.
     const { isDepot: _type, ...whereAnyType } = where;
@@ -407,7 +410,7 @@ export class ProductService {
             },
           },
         },
-        orderBy,
+        orderBy: stableOrder,
       }),
       this.prisma.product.count({ where }),
     ]);

@@ -45,6 +45,7 @@ import {
   useDesktopPager,
   useFitGrid,
   useIsDesktop,
+  uniqueById,
   FIT_AREA,
   FIT_PAGE,
 } from '../../components/ui';
@@ -139,7 +140,7 @@ export default function ProductsList({
   };
   const feed = useGetProductsFeedInfiniteQuery(args);
   const pages = feed.data?.pages ?? [];
-  const products = useMemo(() => pages.flatMap((p) => p.data), [pages]);
+  const products = useMemo(() => uniqueById(pages.flatMap((p) => p.data)), [pages]);
   const meta = pages[0]?.meta;
   const counts = meta?.counts;
 
@@ -148,8 +149,8 @@ export default function ProductsList({
   const catFeed = useGetCategoriesFeedInfiniteQuery({ search: pSearch }, { skip: picker !== 'category' });
   const depFeed = useGetCoClientsFeedInfiniteQuery({ search: pSearch }, { skip: picker !== 'deposant' });
   const isDesktop = useIsDesktop();
-  // Desktop: 2 rows of 6 cards (fewer columns on narrow windows) that fill the screen, no page scroll.
-  const fit = useFitGrid({ cols: (w) => (w >= 1000 ? 6 : w >= 760 ? 5 : 4), rows: 2, gap: 12 });
+  // Desktop: 2 rows of 7 cards = 14 per page (fewer columns on narrow windows), filling the screen, no page scroll.
+  const fit = useFitGrid({ cols: (w) => (w >= 1100 ? 7 : w >= 900 ? 6 : w >= 760 ? 5 : 4), rows: 2, gap: 12 });
   const pager = useDesktopPager({
     items: products,
     total: meta?.total,

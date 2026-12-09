@@ -1,46 +1,82 @@
-import { useEffect, useState } from 'react';
-import { Edit, Trash2 } from 'lucide-react';
-import InfiniteSelect from './InfiniteSelect';
-import Modal from './Modal';
-import ReusableTable, { Column } from './ReusableTable';
+import { useCallback, useState } from 'react';
+import { Layers } from 'lucide-react';
+import { LevelFormSheet, LevelList, ParentFilter, useLevelRows, type ParentKind, type Picked } from './SubLevels';
+import { SegmentedFilter } from './ui';
 import { useConfirmDialog } from './ConfirmDialog';
 import { useToast } from '../context/ToastContext';
-import { useGetCategoriesQuery } from '../store/api/categoryApi';
-import { useGetSubCategoriesQuery } from '../store/api/subCategoryApi';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { apiErrorMessage } from '../lib/apiError';
 import {
-  SubSubCategory,
+  SubSubCategoryInput,
   useCreateSubSubCategory1Mutation,
   useCreateSubSubCategory2Mutation,
   useCreateSubSubCategory3Mutation,
   useDeleteSubSubCategory1Mutation,
   useDeleteSubSubCategory2Mutation,
   useDeleteSubSubCategory3Mutation,
-  useGetSubSubCategories1Query,
-  useGetSubSubCategories2Query,
-  useGetSubSubCategories3Query,
+  useGetSubSubCategories1FeedInfiniteQuery,
+  useGetSubSubCategories2FeedInfiniteQuery,
+  useGetSubSubCategories3FeedInfiniteQuery,
   useUpdateSubSubCategory1Mutation,
   useUpdateSubSubCategory2Mutation,
   useUpdateSubSubCategory3Mutation,
 } from '../store/api/subSubCategoryApi';
 
-const PAGE_SIZE = 10;
-type Level = 1 | 2 | 3;
+type Level = '1' | '2' | '3';
+
+/** Row as returned by the API (parent chain included). */
+interface Row {
+  id: string;
+  title: string;
+  description?: string | null;
+  subCategoryId?: string;
+  subSubCategory1Id?: string;
+  subSubCategory2Id?: string;
+  subCategory?: { id: string; title: string; category?: { categoryName: string } };
+  subSubCategory1?: { id: string; title: string; subCategory?: { title: string } };
+  subSubCategory2?: { id: string; title: string; subSubCategory1?: { title: string } };
+  _count?: { products: number };
+}
+
+const PARENT: Record<Level, { kind: ParentKind; label: string; key: 'subCategoryId' | 'subSubCategory1Id' | 'subSubCategory2Id' }> = {
+  '1': { kind: 'sub', label: 'Sous-catégorie', key: 'subCategoryId' },
+  '2': { kind: 'ssc1', label: 'Niveau 1', key: 'subSubCategory1Id' },
+  '3': { kind: 'ssc2', label: 'Niveau 2', key: 'subSubCategory2Id' },
+};
+
+const parentOf = (r: Row): Picked => {
+  const p = r.subCategory ?? r.subSubCategory1 ?? r.subSubCategory2;
+  return p ? { id: p.id, label: p.title } : null;
+};
+
+const pathOf = (r: Row) => {
+  const parts = r.subCategory
+    ? [r.subCategory.category?.categoryName, r.subCategory.title]
+    : r.subSubCategory1
+      ? [r.subSubCategory1.subCategory?.title, r.subSubCategory1.title]
+      : [r.subSubCategory2?.subSubCategory1?.title, r.subSubCategory2?.title];
+  return parts.filter(Boolean).join(' › ');
+};
 
 export default function SubSubCategoriesPanel() {
-  const [level, setLevel] = useState<Level>(1);
-  const [parentId, setParentId] = useState('');
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selected, setSelected] = useState<SubSubCategory | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [level, setLevelRaw] = useState<Level>('1');
+  const [q, setQ] = useState('');
+  const search = useDebouncedValue(q.trim());
+  const [parent, setParent] = useState<Picked>(null);
+  const [editing, setEditing] = useState<Row | 'new' | null>(null);
+  const setLevel = (l: Level) => (setLevelRaw(l), setParent(null));
   const { showToast } = useToast();
   const { confirm, dialog } = useConfirmDialog();
 
-  const { data: subCategoriesData } = useGetSubCategoriesQuery({ page: 1, limit: 100, categoryId: level === 1 ? undefined : undefined });
-  const { data: data1, isLoading: loading1, isFetching: fetching1 } = useGetSubSubCategories1Query({ page, limit: PAGE_SIZE, search, subCategoryId: level === 1 ? parentId || undefined : undefined });
-  const { data: data2, isLoading: loading2, isFetching: fetching2 } = useGetSubSubCategories2Query({ page, limit: PAGE_SIZE, search, subSubCategory1Id: level === 2 ? parentId || undefined : undefined });
-  const { data: data3, isLoading: loading3, isFetching: fetching3 } = useGetSubSubCategories3Query({ page, limit: PAGE_SIZE, search, subSubCategory2Id: level === 3 ? parentId || undefined : undefined });
+  const base = { search: search || undefined };
+  const f1 = useGetSubSubCategories1FeedInfiniteQuery({ ...base, subCategoryId: parent?.id }, { skip: level !== '1' });
+  const f2 = useGetSubSubCategories2FeedInfiniteQuery({ ...base, subSubCategory1Id: parent?.id }, { skip: level !== '2' });
+  const f3 = useGetSubSubCategories3FeedInfiniteQuery({ ...base, subSubCategory2Id: parent?.id }, { skip: level !== '3' });
+  const feed = level === '1' ? f1 : level === '2' ? f2 : f3;
+  const map = useCallback((r: Row) => ({ id: r.id, title: r.title, description: r.description, path: pathOf(r), products: r._count?.products }), []);
+  const { rows, total } = useLevelRows<Row>(feed, map);
+  const byId = (id: string) => ((feed.data?.pages ?? []) as Array<{ data: Row[] }>).flatMap((p) => p.data).find((r) => r.id === id);
+
   const [create1] = useCreateSubSubCategory1Mutation();
   const [update1] = useUpdateSubSubCategory1Mutation();
   const [delete1] = useDeleteSubSubCategory1Mutation();
@@ -50,50 +86,83 @@ export default function SubSubCategoriesPanel() {
   const [create3] = useCreateSubSubCategory3Mutation();
   const [update3] = useUpdateSubSubCategory3Mutation();
   const [delete3] = useDeleteSubSubCategory3Mutation();
+  const api = {
+    '1': { create: create1, update: update1, remove: delete1 },
+    '2': { create: create2, update: update2, remove: delete2 },
+    '3': { create: create3, update: update3, remove: delete3 },
+  }[level];
+  const meta = PARENT[level];
 
-  useEffect(() => { setPage(1); setParentId(''); }, [level]);
-  const result = level === 1 ? data1 : level === 2 ? data2 : data3;
-  const rows = result?.data ?? [];
-  const loading = level === 1 ? loading1 : level === 2 ? loading2 : loading3;
-  const fetching = level === 1 ? fetching1 : level === 2 ? fetching2 : fetching3;
-  const parents = (level === 1 ? (subCategoriesData?.data ?? []) : level === 2 ? (data1?.data ?? []) : (data2?.data ?? [])) as Array<{ id: string; title: string }>;
-  const parentLabel = level === 1 ? 'Sous-catégorie' : `Sous-sous-catégorie niveau ${level - 1}`;
-  const columns: Column<SubSubCategory>[] = [
-    { header: 'Titre', accessor: 'title' },
-    { header: 'Description', accessor: 'description' },
-    { header: 'Produits', accessor: '_count', render: (_v, row) => (row as SubSubCategory & { _count?: { products: number } })._count?.products ?? 0 },
-  ];
+  const askDelete = (id: string) =>
+    confirm({
+      title: 'Supprimer',
+      message: `Supprimer « ${byId(id)?.title ?? ''} » ?`,
+      confirmLabel: 'Supprimer',
+      onConfirm: async () => {
+        try {
+          await api.remove(id).unwrap();
+          showToast('Sous-sous-catégorie supprimée', 'success');
+        } catch (e) {
+          showToast(apiErrorMessage(e, 'Suppression impossible'), 'error');
+        }
+      },
+    });
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!parentId) return showToast(`Sélectionnez un parent (${parentLabel})`, 'error');
-    setIsSubmitting(true);
-    const form = new FormData(event.currentTarget);
-    const input = { title: String(form.get('title') || ''), description: String(form.get('description') || '') || undefined, ...(level === 1 ? { subCategoryId: parentId } : level === 2 ? { subSubCategory1Id: parentId } : { subSubCategory2Id: parentId }) };
-    try {
-      if (level === 1) selected ? await update1({ id: selected.id, data: input }).unwrap() : await create1(input).unwrap();
-      if (level === 2) selected ? await update2({ id: selected.id, data: input }).unwrap() : await create2(input).unwrap();
-      if (level === 3) selected ? await update3({ id: selected.id, data: input }).unwrap() : await create3(input).unwrap();
-      showToast(selected ? 'Sous-sous-catégorie modifiée' : 'Sous-sous-catégorie créée', 'success');
-      setModalOpen(false); setSelected(null); setPage(1);
-    } catch { showToast('Erreur lors de l’opération', 'error'); } finally { setIsSubmitting(false); }
-  };
+  const current = editing && editing !== 'new' ? editing : null;
 
-  const remove = (row: SubSubCategory) => confirm({ title: 'Supprimer', message: 'Supprimer cette sous-sous-catégorie ?', confirmLabel: 'Supprimer', onConfirm: async () => {
-    if (level === 1) await delete1(row.id).unwrap();
-    if (level === 2) await delete2(row.id).unwrap();
-    if (level === 3) await delete3(row.id).unwrap();
-    setPage(1); showToast('Sous-sous-catégorie supprimée', 'success');
-  }});
-
-  return <>
-    {dialog}
-    <div className="mb-4 flex flex-wrap items-end gap-3">
-      <div><label className="mb-1 block text-xs font-medium text-gray-600">Niveau</label><select value={level} onChange={(e) => setLevel(Number(e.target.value) as Level)} className="rounded-lg border border-gray-300 px-3 py-2"><option value="1">Niveau 1</option><option value="2">Niveau 2</option><option value="3">Niveau 3</option></select></div>
-      <div className="min-w-[240px] flex-1"><label className="mb-1 block text-xs font-medium text-gray-600">{parentLabel}</label><InfiniteSelect items={parents} getOptionLabel={(item) => item.title} getOptionValue={(item) => item.id} value={parentId} onChange={(value) => setParentId(value as string)} placeholder={`Choisir ${parentLabel.toLowerCase()}...`} /></div>
-    </div>
-    <ReusableTable data={rows} columns={columns} isLoading={loading} searchPlaceholder="Rechercher..." onSearch={setSearch} actions={(row) => <><button type="button" onClick={() => { setSelected(row); setModalOpen(true); }} className="rounded-lg p-2 text-blue-600"><Edit className="h-4 w-4" /></button><button type="button" onClick={() => remove(row)} className="rounded-lg p-2 text-red-600"><Trash2 className="h-4 w-4" /></button></>} onAdd={() => { setSelected(null); setModalOpen(true); }} addButtonLabel="Ajouter une sous-sous-catégorie" pagination={result?.meta ? { page: result.meta.page, limit: result.meta.limit, total: result.meta.total, totalPages: result.meta.totalPages, onPageChange: setPage, onLimitChange: () => {} } : undefined} />
-    {result?.meta && page < result.meta.totalPages ? <div className="mt-3 text-center"><button type="button" disabled={fetching} onClick={() => setPage((value) => value + 1)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{fetching ? 'Chargement…' : 'Charger plus'}</button></div> : null}
-    <Modal isOpen={modalOpen} onClose={() => { setModalOpen(false); setSelected(null); }} title={selected ? 'Modifier une sous-sous-catégorie' : 'Nouvelle sous-sous-catégorie'}><form onSubmit={submit} className="space-y-4"><input name="title" required defaultValue={selected?.title} placeholder="Titre" className="w-full rounded-lg border border-gray-300 px-4 py-2" /><textarea name="description" defaultValue={selected?.description ?? ''} placeholder="Description" className="w-full rounded-lg border border-gray-300 px-4 py-2" /><div className="flex justify-end gap-2"><button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border px-4 py-2">Annuler</button><button type="submit" disabled={isSubmitting} className="rounded-lg bg-primary-600 px-4 py-2 text-white disabled:opacity-60">{isSubmitting ? 'Chargement…' : selected ? 'Enregistrer' : 'Créer'}</button></div></form></Modal>
-  </>;
+  return (
+    <>
+      {dialog}
+      <LevelList
+        feed={feed}
+        rows={rows}
+        total={total}
+        resetKey={`${level}|${search}|${parent?.id ?? ''}`}
+        q={q}
+        onQ={setQ}
+        searchPlaceholder={`Rechercher (niveau ${level})`}
+        filters={
+          <>
+            <SegmentedFilter<Level>
+              label="Niveau"
+              value={level}
+              onChange={setLevel}
+              options={[
+                { value: '1', label: 'Niveau 1' },
+                { value: '2', label: 'Niveau 2' },
+                { value: '3', label: 'Niveau 3' },
+              ]}
+            />
+            <ParentFilter key={level} kind={meta.kind} label={meta.label} icon={Layers} value={parent} onChange={setParent} />
+          </>
+        }
+        noun={['sous-sous-catégorie', 'sous-sous-catégories']}
+        addLabel="Nouvelle sous-sous-cat."
+        onAdd={() => setEditing('new')}
+        onEdit={(id) => setEditing(byId(id) ?? null)}
+        onDelete={askDelete}
+        emptyHint={`Ajoutez une sous-sous-catégorie de niveau ${level}.`}
+      />
+      {editing ? (
+        <LevelFormSheet
+          title={`${current ? 'Modifier' : 'Nouvelle'} · niveau ${level}`}
+          parentKind={meta.kind}
+          parentLabel={meta.label}
+          initial={{ title: current?.title ?? '', description: current?.description ?? '', parent: current ? parentOf(current) : parent }}
+          onClose={() => setEditing(null)}
+          onSave={async ({ title, description, parentId }) => {
+            const input: SubSubCategoryInput = { title, description, [meta.key]: parentId };
+            try {
+              if (current) await api.update({ id: current.id, data: input }).unwrap();
+              else await api.create(input).unwrap();
+              showToast(current ? 'Sous-sous-catégorie modifiée' : 'Sous-sous-catégorie créée', 'success');
+            } catch (e) {
+              showToast(apiErrorMessage(e, "Erreur lors de l'enregistrement"), 'error');
+              throw e;
+            }
+          }}
+        />
+      ) : null}
+    </>
+  );
 }

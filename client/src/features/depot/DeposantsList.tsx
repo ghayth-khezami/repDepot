@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
 import { cn } from '../../lib/cn';
 import { exportPath } from '../../components/ExcelButton';
-import { EmptyState, Fab, FIT_AREA, FIT_PAGE, InfiniteSentinel, ListRow, PageHeader, Pager, SearchBar, SegmentedFilter, Skeleton, useDesktopPager, useFitGrid, useIsDesktop } from '../../components/ui';
+import { EmptyState, Fab, FIT_AREA, FIT_PAGE, InfiniteSentinel, ListRow, PageHeader, Pager, SearchBar, SegmentedFilter, Skeleton, useDesktopPager, useFitGrid, useIsDesktop, uniqueById } from '../../components/ui';
 import type { DeposantSummary } from '../../store/api/depotApi';
 import type { CoClient } from '../../types';
 import DeposantSuivi from './DeposantSuivi';
@@ -33,7 +33,7 @@ export default function DeposantsList({ onPick, onNew, onDictate }: { onPick: (d
   const { showToast } = useToast();
   const feed = useGetCoClientsFeedInfiniteQuery({ search: search || undefined, articles: seg });
   const pages = feed.data?.pages ?? [];
-  const rows = useMemo(() => pages.flatMap((p) => p.data) as Row[], [pages]);
+  const rows = useMemo(() => uniqueById(pages.flatMap((p) => p.data) as Row[]), [pages]);
   const meta = pages[0]?.meta;
   const isDesktop = useIsDesktop();
   // Desktop: as many rows as the screen holds (3 columns on wide screens), no page scroll.

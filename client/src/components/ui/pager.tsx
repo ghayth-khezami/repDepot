@@ -112,8 +112,9 @@ function pagesToShow(page: number, total: number): Array<number | '…'> {
 
 /** "1 2 … 9" pagination bar with the result range. */
 export function Pager({ page, totalPages, total, pageSize, loading, onPage, className }: { page: number; totalPages: number; total: number; pageSize: number; loading?: boolean; onPage: (p: number) => void; className?: string }) {
-  if (total <= pageSize) return total ? <p className={cn('py-2 text-center text-sm font-bold text-bd-muted', className)}>{total} résultat{total > 1 ? 's' : ''}</p> : null;
-  const from = (page - 1) * pageSize + 1;
+  // Always shown (even with a single page) so the bar keeps its place in the layout.
+  totalPages = Math.max(1, totalPages);
+  const from = total ? (page - 1) * pageSize + 1 : 0;
   const to = Math.min(page * pageSize, total);
   const btn = 'bd-focus flex h-10 min-w-[40px] items-center justify-center rounded-xl px-2 text-sm font-extrabold transition disabled:opacity-40';
   return (
@@ -142,9 +143,15 @@ export function Pager({ page, totalPages, total, pageSize, loading, onPage, clas
         </button>
       </div>
       <p className="text-xs font-bold text-bd-muted tabular-nums">
-        {from}–{to} sur {total}
+        {total ? `${from}–${to} sur ${total}` : 'Aucun résultat'}
         {loading ? <Loader2 size={12} className="ml-1.5 inline animate-spin" aria-label="Chargement" /> : null}
       </p>
     </nav>
   );
+}
+
+/** Keeps the first occurrence of each id (pages fetched while the list changes can overlap). */
+export function uniqueById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((it) => !seen.has(it.id) && !!seen.add(it.id));
 }

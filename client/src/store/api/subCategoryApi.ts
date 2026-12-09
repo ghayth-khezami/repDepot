@@ -1,5 +1,6 @@
 import { baseApi } from './baseApi';
 import { PaginatedResponse } from '../../types';
+import { pagedFeed } from './feed';
 
 export interface SubCategory {
   id: string;
@@ -39,6 +40,7 @@ export const subCategoryApi = baseApi.injectEndpoints({
       },
       providesTags: ['SubCategory'],
     }),
+    getSubCategoriesFeed: pagedFeed<SubCategory, Record<string, unknown>>(builder, '/sub-categories', 'SubCategory', 50),
     getSubCategory: builder.query<SubCategory, string>({
       query: (id) => `/sub-categories/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'SubCategory', id }],
@@ -59,6 +61,7 @@ export const subCategoryApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetSubCategoriesFeedInfiniteQuery,
   useGetSubCategoriesQuery,
   useCreateSubCategoryMutation,
   useUpdateSubCategoryMutation,

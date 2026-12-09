@@ -38,7 +38,7 @@ export class SubCategoryService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { title: "asc" },
+        orderBy: [{ title: "asc" }, { id: "asc" }],
         include: {
           category: { select: { id: true, categoryName: true } },
           _count: { select: { products: true } },

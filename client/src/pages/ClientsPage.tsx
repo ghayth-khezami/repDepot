@@ -29,6 +29,7 @@ import {
   useDesktopPager,
   useFitGrid,
   useIsDesktop,
+  uniqueById,
 } from '../components/ui';
 import { ORDER_STATUS } from '../features/commands/CommandsList';
 import { useToast } from '../context/ToastContext';
@@ -52,7 +53,7 @@ export default function ClientsPage() {
   const search = useDebouncedValue(q.trim());
   const feed = useGetClientsFeedInfiniteQuery({ search: search || undefined });
   const pages = (feed.data?.pages ?? []) as PaginatedResponse<Client>[];
-  const rows = useMemo(() => pages.flatMap((p) => p.data), [pages]);
+  const rows = useMemo(() => uniqueById(pages.flatMap((p) => p.data)), [pages]);
   const total = pages[0]?.meta?.total;
   const isDesktop = useIsDesktop();
   const fit = useFitGrid({ cols: (w) => (w >= 980 ? 3 : w >= 640 ? 2 : 1), minRowHeight: 76, gap: 8 });

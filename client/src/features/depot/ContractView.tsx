@@ -19,7 +19,7 @@ import { cn } from '../../lib/cn';
 import stampUrl from '../../assets/stamp.png';
 import { greeting } from '../../lib/civility';
 import LabelPrintSheet from '../products/LabelPrintSheet';
-import Barcode from '../../components/Barcode';
+import QrCode from '../../components/QrCode';
 
 const frDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const fmtPhone = (p: string) => p.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3');
@@ -88,10 +88,10 @@ function ContractPaper({ c, terms }: { c: DepotContract; terms: string }) {
           <dd>{c.durationMonths} mois — jusqu'au {frDate(c.expiresAt)}</dd>
         </dl>
         <figure className="mx-auto flex w-[200px] shrink-0 flex-col items-center text-center sm:mx-0">
-          <Barcode value={c.contractNumber} className="h-[54px] w-full" />
+          <QrCode value={c.trackingUrl} title={`QR code du suivi — contrat ${c.contractNumber}`} className="h-[104px] w-[104px]" />
           <figcaption className="mt-1">
             <span className="block text-[13px] font-black tabular-nums">{c.contractNumber}</span>
-            <span className="mt-1 block text-[11px] font-black">Suivez vos articles en ligne :</span>
+            <span className="mt-1 block text-[11px] font-black">Scannez pour suivre vos articles :</span>
             <span className="block break-all text-[10px] text-[#5A5878]">{shortLink}</span>
           </figcaption>
         </figure>

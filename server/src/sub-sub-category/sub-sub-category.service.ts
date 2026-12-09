@@ -58,7 +58,7 @@ export class SubSubCategoryService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { title: "asc" },
+        orderBy: [{ title: "asc" }, { id: "asc" }],
         include: {
           subCategory: {
             select: {
@@ -153,7 +153,7 @@ export class SubSubCategoryService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { title: "asc" },
+        orderBy: [{ title: "asc" }, { id: "asc" }],
         include: {
           subSubCategory1: {
             select: {
@@ -266,7 +266,7 @@ export class SubSubCategoryService {
         where,
         skip,
         take: actualLimit,
-        orderBy: { title: "asc" },
+        orderBy: [{ title: "asc" }, { id: "asc" }],
         include: {
           subSubCategory2: {
             select: {

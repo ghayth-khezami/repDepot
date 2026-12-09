@@ -1,5 +1,6 @@
 import { baseApi } from './baseApi';
 import { PaginatedResponse } from '../../types';
+import { pagedFeed } from './feed';
 
 export interface SubSubCategory {
   id: string;
@@ -26,17 +27,20 @@ const query = (url: string, params: Record<string, string | number | undefined>)
 export const subSubCategoryApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getSubSubCategories1: builder.query<PaginatedResponse<SubSubCategory>, { page?: number; limit?: number; search?: string; subCategoryId?: string }>({
-      query: ({ page = 1, limit = 10, subCategoryId }) => query('/sub-sub-categories-1', { page, limit, subCategoryId }),
+      query: ({ page = 1, limit = 10, search, subCategoryId }) => query('/sub-sub-categories-1', { page, limit, search: search || undefined, subCategoryId }),
       providesTags: ['SubCategory'],
     }),
     getSubSubCategories2: builder.query<PaginatedResponse<SubSubCategory>, { page?: number; limit?: number; search?: string; subSubCategory1Id?: string }>({
-      query: ({ page = 1, limit = 10, subSubCategory1Id }) => query('/sub-sub-categories-2', { page, limit, subSubCategory1Id }),
+      query: ({ page = 1, limit = 10, search, subSubCategory1Id }) => query('/sub-sub-categories-2', { page, limit, search: search || undefined, subSubCategory1Id }),
       providesTags: ['SubCategory'],
     }),
     getSubSubCategories3: builder.query<PaginatedResponse<SubSubCategory>, { page?: number; limit?: number; search?: string; subSubCategory2Id?: string }>({
-      query: ({ page = 1, limit = 10, subSubCategory2Id }) => query('/sub-sub-categories-3', { page, limit, subSubCategory2Id }),
+      query: ({ page = 1, limit = 10, search, subSubCategory2Id }) => query('/sub-sub-categories-3', { page, limit, search: search || undefined, subSubCategory2Id }),
       providesTags: ['SubCategory'],
     }),
+    getSubSubCategories1Feed: pagedFeed<SubSubCategory, Record<string, unknown>>(builder, '/sub-sub-categories-1', 'SubCategory', 50),
+    getSubSubCategories2Feed: pagedFeed<SubSubCategory, Record<string, unknown>>(builder, '/sub-sub-categories-2', 'SubCategory', 50),
+    getSubSubCategories3Feed: pagedFeed<SubSubCategory, Record<string, unknown>>(builder, '/sub-sub-categories-3', 'SubCategory', 50),
     createSubSubCategory1: builder.mutation<SubSubCategory, SubSubCategoryInput>({
       query: (body) => ({ url: '/sub-sub-categories-1', method: 'POST', body }),
       invalidatesTags: ['SubCategory', 'Category'],
@@ -77,6 +81,9 @@ export const subSubCategoryApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useGetSubSubCategories1FeedInfiniteQuery,
+  useGetSubSubCategories2FeedInfiniteQuery,
+  useGetSubSubCategories3FeedInfiniteQuery,
   useGetSubSubCategories1Query,
   useGetSubSubCategories2Query,
   useGetSubSubCategories3Query,

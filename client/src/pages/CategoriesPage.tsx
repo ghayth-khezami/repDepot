@@ -140,10 +140,10 @@ const CategoriesPage = () => {
   };
 
   return (
-    <div className={cn('category-admin space-y-4', tab === 'categories' && cn(FIT_PAGE, 'md:space-y-0'))}>
+    <div className={cn('space-y-4', FIT_PAGE, 'md:space-y-0')}>
       <div className="bd-ui md:shrink-0">
         <PageHeader eyebrow="Catalogue" title="Catégories" subtitle="Rayons, sous-catégories et familles" />
-        <div className={cn('space-y-3', tab === 'categories' ? 'md:flex md:items-center md:gap-3 md:space-y-0' : 'md:sticky md:top-16 md:z-20 md:-mx-8 md:bg-bd-bg/50 md:px-8 md:pb-3 md:pt-1 md:backdrop-blur-2xl md:backdrop-saturate-150')}>
+        <div className="space-y-3 md:flex md:items-center md:gap-3 md:space-y-0">
           <SegmentedFilter<'categories' | 'subcategories' | 'subsubcategories'>
             label="Niveau"
             value={tab}
@@ -220,7 +220,7 @@ const CategoriesPage = () => {
               {search ? `Rien ne correspond à « ${search} ».` : 'Créez votre premier rayon.'}
             </EmptyState>
           )}
-          {isDesktop && rows.length ? (
+          {isDesktop ? (
             <Pager className="shrink-0" page={pager.page} totalPages={pager.totalPages} total={pager.total} pageSize={pager.pageSize} loading={pager.loading} onPage={pager.setPage} />
           ) : null}
           <Fab icon={Plus} label="Catégorie" onClick={openAdd} mobileOnly />
