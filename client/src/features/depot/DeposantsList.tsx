@@ -36,8 +36,8 @@ export default function DeposantsList({ onPick, onNew, onDictate }: { onPick: (d
   const rows = useMemo(() => uniqueById(pages.flatMap((p) => p.data) as Row[]), [pages]);
   const meta = pages[0]?.meta;
   const isDesktop = useIsDesktop();
-  // Desktop: as many rows as the screen holds (3 columns on wide screens), no page scroll.
-  const fit = useFitGrid({ cols: (w) => (w >= 980 ? 3 : w >= 640 ? 2 : 1), minRowHeight: 76, gap: 8 });
+  // Desktop: 20 per page (4 × 5 on wide screens, 2 × 10 otherwise), cards sized to fill the screen, no page scroll.
+  const fit = useFitGrid({ cols: (w) => (w >= 1000 ? 4 : 2), items: 20, gap: 8 });
   const pager = useDesktopPager({
     items: rows,
     total: meta?.total,

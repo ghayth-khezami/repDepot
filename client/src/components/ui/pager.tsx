@@ -32,12 +32,15 @@ export function useFitGrid<E extends HTMLElement = HTMLDivElement>({
   minRowHeight = 72,
   gap = 12,
   rows: fixedRows,
+  items,
   fallback = 12,
 }: {
   cols: (width: number) => number;
   minRowHeight?: number;
   gap?: number;
   rows?: number;
+  /** Fixed number per page: rows = items ÷ columns (the cards then shrink to fit). */
+  items?: number;
   fallback?: number;
 }) {
   // Callback ref: measures the element whenever it appears (lists rendered after loading too).
@@ -53,14 +56,14 @@ export function useFitGrid<E extends HTMLElement = HTMLDivElement>({
   }, [el]);
   const ready = size.w > 0 && size.h > 0;
   const c = ready ? Math.max(1, cols(size.w)) : 1;
-  const r = fixedRows ?? (ready ? Math.max(1, Math.floor((size.h + gap) / (minRowHeight + gap))) : 1);
+  const r = items ? Math.ceil(items / c) : fixedRows ?? (ready ? Math.max(1, Math.floor((size.h + gap) / (minRowHeight + gap))) : 1);
   const style: CSSProperties = {
     gridTemplateColumns: `repeat(${c}, minmax(0, 1fr))`,
     gridTemplateRows: `repeat(${r}, minmax(0, 1fr))`,
     gap,
     height: '100%',
   };
-  return { ref, cols: c, rows: r, pageSize: ready ? c * r : fallback, ready, style };
+  return { ref, cols: c, rows: r, pageSize: items ?? (ready ? c * r : fallback), ready, style };
 }
 
 /**
