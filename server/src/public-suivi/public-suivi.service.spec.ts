@@ -70,7 +70,7 @@ const fullRow = {
   products: [
     product(),
     product({ ref: "D-143-02", status: ProductStatus.VENDU, soldAt: new Date("2026-11-10"), payoutStatus: PayoutStatus.PAYE }),
-    product({ ref: "D-143-03", status: ProductStatus.VENDU, soldAt: new Date("2026-11-11"), payoutStatus: null }),
+    product({ ref: "D-143-03", status: ProductStatus.VENDU, soldAt: new Date("2026-11-11"), payoutStatus: null, soldNotifiedAt: new Date("2026-11-12") }),
     product({ ref: "D-143-04", status: ProductStatus.RETIRE }),
   ],
 };
@@ -116,6 +116,14 @@ describe("PublicSuiviService", () => {
       toCollectMillimes: 240_000,
       paidMillimes: 240_000,
     });
+  });
+
+  it("shows an ordered / backoffice « Vendu » article as « En vente » until its order is delivered", async () => {
+    const pending = product({ ref: "D-143-05", status: ProductStatus.VENDU, soldAt: new Date("2026-11-20"), payoutStatus: PayoutStatus.A_PERCEVOIR, soldNotifiedAt: null });
+    const { service } = setup({ ...fullRow, products: [pending] });
+    const { items, totals } = await service.getByToken(TOKEN);
+    expect(items[0]).toMatchObject({ status: ProductStatus.EN_VENTE, soldAt: null, payoutStatus: null, paidAt: null });
+    expect(totals).toMatchObject({ sold: 0, onSale: 1, toCollectMillimes: 0 });
   });
 
   it("404s on malformed tokens without querying the database", async () => {

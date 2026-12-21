@@ -4,9 +4,8 @@ import { fetchAuthedBlob } from './download';
  * « Imprimer directement » : opens the system print dialog so the user picks a printer.
  *
  *  - Labels (a roll size like 50 × 30 mm) and every print on a phone: a dedicated print page is opened
- *    in a new tab, containing ONLY the pages (one label per page, exact size via @page). The print
- *    dialog opens on it, with the right paper size — the app's screen is never printed, no need to
- *    switch to « paysage ».
+ *    in a new tab, containing ONLY the pages (one label per page, at its real size, never rotated).
+ *    The print dialog opens on it — the app's screen is never printed. See pageCss for the paper.
  *  - A4 documents (contract) on a computer: the PDF itself opens in a new tab and its print dialog
  *    appears by itself (vector quality).
  *
@@ -73,12 +72,19 @@ async function renderPages(blob: Blob): Promise<PageImage[]> {
   return pages;
 }
 
+/**
+ * No `size` in @page on purpose: when the CSS page is wider than tall (a 50 × 30 label), Chrome switches
+ * the job to « paysage » and the roll printer gets the label turned 90° and enlarged across several
+ * stickers. Without `size`, the page is the printer's own paper (set it to the label size once in the
+ * printer's preferences), always « portrait », and each label is drawn at its real size, unrotated,
+ * centred across the roll. Slightly smaller than the paper so rounding never spills onto a blank page.
+ */
 function pageCss(size: { w: number; h: number }) {
-  const w = size.w.toFixed(1);
-  const h = size.h.toFixed(1);
+  const w = Math.max(1, size.w - 0.4).toFixed(1);
+  const h = Math.max(1, size.h - 0.6).toFixed(1);
   return `
-    @page { size: ${w}mm ${h}mm; margin: 0; }
-    .bd-print-page { display: block; width: ${w}mm; height: ${h}mm; object-fit: contain; page-break-after: always; break-after: page; }
+    @page { margin: 0; }
+    .bd-print-page { display: block; width: ${w}mm; height: ${h}mm; margin: 0 auto; object-fit: contain; page-break-after: always; break-after: page; }
     .bd-print-page:last-of-type { page-break-after: auto; break-after: auto; }`;
 }
 
@@ -114,7 +120,7 @@ function writePrintPage(tab: Window, pages: PageImage[], size: { w: number; h: n
 </style></head><body>
 <div class="bar"><button onclick="print()">🖨️ Imprimer</button>
 <span>${pages.length} page${pages.length > 1 ? 's' : ''} · ${size.w.toFixed(0)} × ${size.h.toFixed(0)} mm</span>
-<small>Choisissez l’imprimante (ex. TSC TE200), taille réelle / 100 %, sans marges.</small></div>
+<small>Imprimante d’étiquettes · papier = ${size.w.toFixed(0)} × ${size.h.toFixed(0)} mm · Mise en page : Portrait · Marges : Aucune · Échelle : Par défaut.</small></div>
 <div class="sheet">${imgs}</div>
 <script>
   Promise.all([].map.call(document.images, function (i) { return i.decode ? i.decode().catch(function () {}) : null; }))

@@ -5,6 +5,16 @@ import { SiteSettingsService } from "../site-settings/site-settings.service";
 import { StoreHoursService } from "../store-hours/store-hours.service";
 import { addMonths, productSplit } from "../depot/depot.service";
 
+/**
+ * What the déposant may see. An article ordered on the website or marked « Vendu » in the backoffice is
+ * NOT sold for the déposant yet: it only shows as sold once the shop marks its order « Livrée » (which
+ * informs the déposant and sets soldNotifiedAt), or once the déposant has been paid. Until then it
+ * stays « En vente » on the déposant's page.
+ */
+export function deposantSeesSold(p: { status: ProductStatus; payoutStatus: PayoutStatus | null; soldNotifiedAt?: Date | null }) {
+  return p.status === ProductStatus.VENDU && (p.payoutStatus === PayoutStatus.PAYE || !!p.soldNotifiedAt);
+}
+
 /** Tokens are base64url, at least 22 chars. Anything else is a 404 without touching the DB. */
 const TOKEN_RE = /^[A-Za-z0-9_-]{22,64}$/;
 
@@ -87,6 +97,7 @@ export class PublicSuiviService {
             depositorAmountMillimes: true,
             status: true,
             soldAt: true,
+            soldNotifiedAt: true,
             paidAt: true,
             payoutStatus: true,
             createdAt: true,
@@ -100,6 +111,9 @@ export class PublicSuiviService {
 
     const items: PublicSuiviItem[] = contract.products.map((p) => {
       const split = productSplit(p);
+      const sold = deposantSeesSold(p);
+      // Sold but not delivered / not yet announced: still « En vente » for the déposant.
+      const status = p.status === ProductStatus.VENDU && !sold ? ProductStatus.EN_VENTE : p.status;
       return {
         ref: p.ref,
         name: p.productName,
@@ -107,12 +121,11 @@ export class PublicSuiviService {
         category: p.category?.categoryName ?? null,
         priceMillimes: split.priceMillimes,
         depositorMillimes: split.depositorMillimes,
-        status: p.status,
+        status,
         depositedAt: p.createdAt,
-        soldAt: p.soldAt,
-        paidAt: p.status === ProductStatus.VENDU && p.payoutStatus === PayoutStatus.PAYE ? p.paidAt : null,
-        payoutStatus:
-          p.status === ProductStatus.VENDU ? (p.payoutStatus ?? PayoutStatus.A_PERCEVOIR) : null,
+        soldAt: sold ? p.soldAt : null,
+        paidAt: sold && p.payoutStatus === PayoutStatus.PAYE ? p.paidAt : null,
+        payoutStatus: sold ? (p.payoutStatus ?? PayoutStatus.A_PERCEVOIR) : null,
       };
     });
 

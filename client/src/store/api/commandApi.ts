@@ -18,6 +18,19 @@ export interface Command {
   createdAt: string;
   updatedAt: string;
   commandDetails?: any[];
+  /** Returned when the order was just marked « Livrée »: what was sent to the déposants. */
+  deposantNotify?: DeposantNotify;
+}
+
+export interface DeposantNotify {
+  /** Dépôt articles newly announced as sold. */
+  articles: number;
+  deposants: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  channels: string[];
+  errors: string[];
 }
 
 export interface CreateCommandDto {
@@ -79,7 +92,8 @@ export const commandApi = baseApi.injectEndpoints({
         method: 'PATCH',
         body: data,
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Command', id }, 'Command'],
+      // « Livrée » changes what the déposants see: refresh products / déposant views too.
+      invalidatesTags: (result, error, { id }) => [{ type: 'Command', id }, 'Command', 'Product', 'CoClient'],
     }),
     deleteCommand: builder.mutation<void, string>({
       query: (id) => ({

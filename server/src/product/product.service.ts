@@ -722,7 +722,7 @@ export class ProductService {
       if (to === "EN_VENTE" || to === "RETIRE") await detachFromOrders(tx, [id]);
     });
     const summary = await publishProductStatusChanged({ productIds: [id], to, source: "manual" });
-    // Manual "Vendu": nobody is notified yet (the déposant is told when the order is created).
+    // Manual "Vendu": nobody is notified yet (the déposant is told when its order is marked « Livrée »).
     const notification = to === "PAYE" ? summary : null;
     return { id, from, stage: to, notification };
   }

@@ -3,6 +3,7 @@ import { FileSpreadsheet, FileText, Plus, UserPlus, Users } from 'lucide-react';
 import PersonIllustration from '../../components/PersonIllustration';
 import { useGetCoClientsFeedInfiniteQuery } from '../../store/api/coClientApi';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useSearchParamSeed } from '../../hooks/useSearchParamSeed';
 import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
 import { cn } from '../../lib/cn';
@@ -24,6 +25,7 @@ const fmtPhone = (p: string) => p.replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3')
  */
 export default function DeposantsList({ onPick, onNew, onDictate }: { onPick: (d: DeposantSummary) => void; onNew: () => void; onDictate: () => void }) {
   const [q, setQ] = useState('');
+  useSearchParamSeed(setQ);
   const search = useDebouncedValue(q.trim());
   const [seg, setSeg] = useState<Seg>('all');
   const [suiviId, setSuiviId] = useState<string | null>(null);

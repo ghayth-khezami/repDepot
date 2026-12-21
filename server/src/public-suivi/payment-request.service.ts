@@ -68,7 +68,8 @@ export class PaymentRequestService {
     const pickup = parsePickupDay(input.pickupDate);
     const refs = [...new Set(input.refs)];
     const products = await this.prisma.product.findMany({
-      where: { ref: { in: refs }, depositRequestId: c.id, status: ProductStatus.VENDU, NOT: { payoutStatus: PayoutStatus.PAYE } },
+      // Only what the déposant sees as sold: delivered orders the déposant was informed about (see deposantSeesSold).
+      where: { ref: { in: refs }, depositRequestId: c.id, status: ProductStatus.VENDU, NOT: { payoutStatus: PayoutStatus.PAYE }, soldNotifiedAt: { not: null } },
       select: { id: true, ref: true, productName: true, PrixVente: true, depotPercentage: true, shopAmountMillimes: true, depositorAmountMillimes: true },
     });
     if (!products.length || products.length !== refs.length) {

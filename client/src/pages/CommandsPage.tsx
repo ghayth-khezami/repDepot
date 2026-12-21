@@ -10,7 +10,7 @@ import {
   UpdateCommandDto,
   type CommandStatus,
 } from '../store/api/commandApi';
-import CommandsList, { OrderStatusControl } from '../features/commands/CommandsList';
+import CommandsList, { DELIVER_CONFIRM, OrderStatusControl, deliveredMessage } from '../features/commands/CommandsList';
 import { uploadUrl } from '../lib/apiBase';
 import { useConfirmDialog } from '../components/ConfirmDialog';
 import { useLazyGetProductQuery } from '../store/api/productApi';
@@ -21,15 +21,20 @@ import ClientCombobox from '../features/commands/ClientCombobox';
 import ProductMultiPicker from '../features/commands/ProductMultiPicker';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, Truck } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { Command } from '../store/api/commandApi';
 import ExcelButton from '../components/ExcelButton';
+import { useSearchParamSeed } from '../hooks/useSearchParamSeed';
 
 const CommandsPage = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState('');
+  useSearchParamSeed((value) => {
+    setSearch(value);
+    setPage(1);
+  });
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -104,7 +109,17 @@ const CommandsPage = () => {
     }
   }, [coClientsData]);
   const [createCommand] = useCreateCommandMutation();
-  const [updateCommand] = useUpdateCommandMutation();
+  const [updateCommand, { isLoading: updating }] = useUpdateCommandMutation();
+  /** « Marquer comme livrée et informer les déposants ». */
+  const deliverAndInform = async (command: Command) => {
+    if (!window.confirm(DELIVER_CONFIRM)) return;
+    try {
+      const res = await updateCommand({ id: command.id, data: { status: 'DELIVERED' } }).unwrap();
+      showToast(deliveredMessage(res.deposantNotify), 'success');
+    } catch (e: any) {
+      showToast(e?.data?.message || 'Impossible de marquer la commande comme livrée', 'error');
+    }
+  };
   const [deleteCommand] = useDeleteCommandMutation();
   const [deleteAllCommands] = useDeleteAllCommandsMutation();
   const isWebCommand = (command: Command | null) => {
@@ -252,8 +267,9 @@ const CommandsPage = () => {
         status: newStatus,
         dateLivraison: statusDate ? statusDate.toISOString() : undefined,
       };
-      await updateCommand({ id: selectedCommand.id, data: updateData });
-      showToast('Statut modifié avec succès', 'success');
+      if (newStatus === 'DELIVERED' && selectedCommand.status !== 'DELIVERED' && !window.confirm(DELIVER_CONFIRM)) return;
+      const res = await updateCommand({ id: selectedCommand.id, data: updateData }).unwrap();
+      showToast(newStatus === 'DELIVERED' ? deliveredMessage(res.deposantNotify) : 'Statut modifié avec succès', 'success');
       setIsStatusModalOpen(false);
       setSelectedCommand(null);
       setStatusDate(null);
@@ -408,6 +424,22 @@ const CommandsPage = () => {
                     </div>
                   ))}
                 </div>
+              </div>
+            ) : null}
+
+            {viewCommand.status === 'NOT_DELIVERED' || viewCommand.status === 'ACCEPTED' ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 sm:flex-row sm:items-center">
+                <p className="flex-1 text-xs font-semibold text-emerald-900">
+                  Pour les déposants, ces articles restent « En vente » tant que la commande n'est pas livrée.
+                </p>
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => void deliverAndInform(viewCommand)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  <Truck className="h-4 w-4" /> Marquer comme livrée et informer les déposants
+                </button>
               </div>
             ) : null}
 
@@ -589,7 +621,7 @@ const CommandsPage = () => {
             >
               <option value="NOT_DELIVERED">Reçue</option>
               <option value="ACCEPTED">Acceptée</option>
-              <option value="DELIVERED">Livrée</option>
+              <option value="DELIVERED">Livrée — informer les déposants</option>
             </select>
           </div>
           <div>

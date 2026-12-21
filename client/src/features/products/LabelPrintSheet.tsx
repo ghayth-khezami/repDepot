@@ -142,7 +142,7 @@ export default function LabelPrintSheet({
     try {
       // Labels: exact label size on each printed page (never A4).
       await printPdf(withLabelFormat(path, format), { pageMm: parseSize(format) ?? undefined });
-      if (format !== 'a4') showToast('Choisissez l’imprimante TSC TE200 · taille réelle (100 %)', 'info', 6000);
+      if (format !== 'a4') showToast(`Imprimante d’étiquettes · papier ${labelFormatName(format).replace('Étiquette ', '')} · Portrait`, 'info', 6000);
     } catch (e) {
       showToast((e as Error).message || 'Impression impossible', 'error');
     } finally {

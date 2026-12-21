@@ -10,9 +10,9 @@ export interface ProductStatusChanged {
   productIds: string[];
   to: ProductStage;
   /**
-   * "order" = sold through an order (website, backoffice order, achat sur place).
+   * "order" = the article's order was marked « Livrée » (or an achat sur place, delivered at once).
    * "manual" = status changed by hand in the backoffice. The déposant's "vendu" message is only sent
-   * for orders; a manual "Vendu" just waits for its order.
+   * for delivered orders; a manual "Vendu" or a new web / backoffice order just waits for the delivery.
    */
   source?: "order" | "manual";
 }

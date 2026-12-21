@@ -1,4 +1,4 @@
-import { publishProductStatusChangedLater } from "../common/domain-events";
+import { publishProductStatusChanged, publishProductStatusChangedLater } from "../common/domain-events";
 import { PayoutStatus, ProductStatus } from "@prisma/client";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { CommandStatus } from "@prisma/client";
@@ -17,10 +17,13 @@ import { CustomerGateway } from "../notification/customer.gateway";
 import { WALK_IN_EMAIL, saleDate } from "./sale-helpers";
 export { WALK_IN_EMAIL };
 
-/** Sets soldAt (first sale only) and the default payout status for dépôt products. */
+/**
+ * Sets soldAt (first sale only) and the default payout status for dépôt products.
+ * No message to the déposant here: an ordered article is only « vendu » for the déposant once the
+ * shop marks the order « Livrée » (see CommandService.informDeposants).
+ */
 async function stampSold(tx: any, productIds: string[]) {
   if (!productIds.length) return;
-  publishProductStatusChangedLater({ productIds, to: "VENDU", source: "order" });
   await tx.product.updateMany({
     where: { id: { in: productIds }, soldAt: null },
     data: { soldAt: new Date() },
@@ -39,6 +42,27 @@ export class CommandService {
     private siteSettings: SiteSettingsService,
     private customers: CustomerGateway,
   ) {}
+
+  /**
+   * « Livrée » = the sale is final: the déposants of the order's dépôt articles are told their article
+   * is sold (push / email) and from now on see it as « Vendu » on their tracking page. Idempotent:
+   * each article is announced once (soldNotifiedAt).
+   */
+  private async informDeposants(productIds: string[]) {
+    const pending = await this.prisma.product.findMany({
+      where: {
+        id: { in: productIds },
+        isDepot: true,
+        coclientId: { not: null },
+        status: ProductStatus.VENDU,
+        soldNotifiedAt: null,
+        OR: [{ payoutStatus: null }, { payoutStatus: PayoutStatus.A_PERCEVOIR }],
+      },
+      select: { coclientId: true },
+    });
+    const summary = await publishProductStatusChanged({ productIds, to: "VENDU", source: "order" });
+    return { articles: pending.length, deposants: new Set(pending.map((p) => p.coclientId)).size, ...summary };
+  }
 
   private async resolvePricing(productIds: string[]) {
     const products = await this.prisma.product.findMany({
@@ -159,6 +183,9 @@ export class CommandService {
       await this.prisma.product.updateMany({ where: { id: { in: productIds } }, data: { soldAt: orderDate } });
     }
     if (created) void this.notificationService.emailCommandCreated(created as never);
+    if (created && (created.status === CommandStatus.DELIVERED || created.status === CommandStatus.GOT_PROFIT)) {
+      return { ...created, deposantNotify: await this.informDeposants(productIds) };
+    }
     return created;
   }
 
@@ -188,6 +215,8 @@ export class CommandService {
       await this.prisma.command.update({ where: { id: command.id }, data: { createdAt: when, acceptedAt: when, deliveredAt: when } });
       await this.prisma.product.updateMany({ where: { id: { in: productIds } }, data: { soldAt: when } });
       void this.notificationService.emailCommandCreated(command as never, "Achat sur place (boutique)");
+      // Bought and taken in the shop: delivered at once, so the déposants are informed now.
+      return { ...command, deposantNotify: await this.informDeposants(productIds) };
     }
     return command;
   }
@@ -549,6 +578,12 @@ export class CommandService {
     });
     // The customer's "Mes commandes" page updates live (status, address, date).
     void this.customers.orderChanged(id);
+    // « Marquer comme livrée » also informs the déposants (also re-sends to anyone not yet informed
+    // when an already delivered order is saved as « Livrée » again).
+    const delivered = updateCommandDto.status === CommandStatus.DELIVERED || updateCommandDto.status === CommandStatus.GOT_PROFIT;
+    if (delivered) {
+      return { ...updated, deposantNotify: await this.informDeposants(updated.commandDetails.map((d) => d.productId)) };
+    }
     return updated;
   }
 

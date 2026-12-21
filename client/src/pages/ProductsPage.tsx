@@ -30,6 +30,7 @@ import ProductsList from '../features/products/ProductsList';
 import { COMMISSION_VALUES, DEFAULT_COMMISSION } from '../lib/commission';
 import { setNativeValue } from '../lib/speech';
 import RefineDescriptionButton from '../features/products/RefineDescriptionButton';
+import { useSearchParamSeed } from '../hooks/useSearchParamSeed';
 
 const ProductsPage = () => {
   const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -37,6 +38,10 @@ const ProductsPage = () => {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  useSearchParamSeed((value) => {
+    setSearch(value);
+    setPage(1);
+  });
   const [statusFilter, setStatusFilter] = useState<'' | 'EN_VENTE' | 'VENDU' | 'RETIRE'>('');
   const contractFilter = searchParams.get('contrat') ?? '';
   const [categoryFilter, setCategoryFilter] = useState('');

@@ -8,6 +8,8 @@ import { Home, Package, ScanLine, ShoppingCart, Users } from 'lucide-react';
 import NotificationCenter from './NotificationCenter';
 import ThemeToggle from './ThemeToggle';
 import DouchetteListener from './DouchetteListener';
+// Assistant vocal repDepot : désactivé pour ce déploiement (le service Python n'est pas encore en production).
+// import AssistantOrb from '../features/assistant/AssistantOrb';
 import { cn } from '../lib/cn';
 import { Blobs } from './ui';
 
@@ -95,6 +97,7 @@ const Layout = ({ children }: LayoutProps) => {
         </div>
         <AutoFieldMic />
         <DouchetteListener />
+        {/* <AssistantOrb /> */}
         <MobileTabBar />
       </main>
     </div>

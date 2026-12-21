@@ -34,6 +34,7 @@ import {
 import { ORDER_STATUS } from '../features/commands/CommandsList';
 import { useToast } from '../context/ToastContext';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useSearchParamSeed } from '../hooks/useSearchParamSeed';
 import { apiErrorMessage } from '../lib/apiError';
 import { cn } from '../lib/cn';
 import { downloadAuthed } from '../lib/download';
@@ -50,6 +51,7 @@ const initials = (c: Client) => `${c.firstName[0] ?? ''}${c.lastName[0] ?? ''}`.
  */
 export default function ClientsPage() {
   const [q, setQ] = useState('');
+  useSearchParamSeed(setQ);
   const search = useDebouncedValue(q.trim());
   const feed = useGetClientsFeedInfiniteQuery({ search: search || undefined });
   const pages = (feed.data?.pages ?? []) as PaginatedResponse<Client>[];

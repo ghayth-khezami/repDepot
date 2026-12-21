@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Ban, Check, ChevronDown, ClipboardCheck, MapPin, PackageCheck, Plus, ShoppingCart, Truck } from 'lucide-react';
-import { useGetCommandsFeedInfiniteQuery, useUpdateCommandMutation, type Command, type CommandStatus } from '../../store/api/commandApi';
+import { useGetCommandsFeedInfiniteQuery, useUpdateCommandMutation, type Command, type CommandStatus, type DeposantNotify } from '../../store/api/commandApi';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../context/ToastContext';
 import { apiErrorMessage } from '../../lib/apiError';
@@ -29,7 +29,7 @@ import {
 export const ORDER_STATUS: Record<CommandStatus, { label: string; chip: string; dot: string; icon: typeof Check; hint: string }> = {
   NOT_DELIVERED: { label: 'Reçue', chip: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', dot: 'bg-amber-500', icon: ClipboardCheck, hint: 'Nouvelle commande, à traiter' },
   ACCEPTED: { label: 'Acceptée', chip: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300', dot: 'bg-sky-500', icon: PackageCheck, hint: 'En préparation / en route' },
-  DELIVERED: { label: 'Livrée', chip: 'bg-bd-success-bg text-bd-success', dot: 'bg-bd-success', icon: Truck, hint: 'Remise au client' },
+  DELIVERED: { label: 'Livrée', chip: 'bg-bd-success-bg text-bd-success', dot: 'bg-bd-success', icon: Truck, hint: 'Remise au client · les déposants sont informés que leurs articles sont vendus' },
   GOT_PROFIT: { label: 'Livrée', chip: 'bg-bd-success-bg text-bd-success', dot: 'bg-bd-success', icon: Truck, hint: 'Remise au client' },
   CANCELLED: { label: 'Annulée', chip: 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300', dot: 'bg-gray-400', icon: Ban, hint: 'Articles remis en vente · la commande peut être supprimée' },
 };
@@ -39,6 +39,18 @@ export function orderClient(c: Command) {
   const d = c.commandDetails?.find((x) => x.client) ?? c.commandDetails?.[0];
   const cl = d?.client ?? d?.coClient;
   return cl ? `${cl.firstName} ${cl.lastName}`.trim() : 'Client';
+}
+
+export const DELIVER_CONFIRM =
+  'Marquer comme livrée et informer les déposants ?\n\nLes déposants de ces articles recevront le message « article vendu » et le verront « Vendu » dans leur suivi.';
+
+/** Toast text after « Livrée »: how many déposants were told their article is sold. */
+export function deliveredMessage(n?: DeposantNotify | null) {
+  if (!n || n.articles === 0) return 'Commande livrée — aucun nouvel article en dépôt à annoncer';
+  const who = `${n.deposants} déposant${n.deposants > 1 ? 's' : ''}`;
+  const what = `${n.articles} article${n.articles > 1 ? 's' : ''} vendu${n.articles > 1 ? 's' : ''}`;
+  const how = n.channels.length ? ` (${n.channels.join(', ')})` : ' — visible dans leur suivi (aucun message envoyé : pas d’email ni d’alerte activée)';
+  return `Commande livrée — ${who} informé${n.deposants > 1 ? 's' : ''} : ${what}${how}`;
 }
 
 /** Status chip → sheet with Reçue / Acceptée / Livrée (the web customer sees it in "Mes commandes"). */
@@ -51,9 +63,11 @@ export function OrderStatusControl({ command, size = 'md' }: { command: Command;
     setOpen(false);
     if (status === command.status) return;
     if (status === 'CANCELLED' && !window.confirm('Annuler cette commande ? Ses articles seront remis en vente.')) return;
+    if (status === 'DELIVERED' && !window.confirm(DELIVER_CONFIRM)) return;
     try {
-      await update({ id: command.id, data: { status } }).unwrap();
-      showToast(`Commande ${ORDER_STATUS[status].label.toLowerCase()} — le client voit la mise à jour`, 'success');
+      const res = await update({ id: command.id, data: { status } }).unwrap();
+      if (status === 'DELIVERED') showToast(deliveredMessage(res.deposantNotify), 'success');
+      else showToast(`Commande ${ORDER_STATUS[status].label.toLowerCase()} — le client voit la mise à jour`, 'success');
     } catch (e) {
       showToast(apiErrorMessage(e, 'Changement de statut impossible'), 'error');
     }
