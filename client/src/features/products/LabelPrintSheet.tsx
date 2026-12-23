@@ -6,7 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
 import { printPdf } from '../../lib/printPdf';
 import { cn } from '../../lib/cn';
-import { LABEL_LIMITS, LABEL_PRESETS, getLabelFormat, labelFormatName, parseSize, saveLabelFormat, withLabelFormat, type LabelFormat } from '../../lib/labelFormat';
+import { LABEL_LIMITS, LABEL_PRESETS, getLabelFormat, getLabelPrinter, labelFormatName, parseSize, printedPageMm, saveLabelFormat, saveLabelPrinter, withLabelFormat, type LabelFormat, type LabelPrinter } from '../../lib/labelFormat';
 
 export interface LabelSample {
   name: string;
@@ -123,6 +123,13 @@ export default function LabelPrintSheet({
   const [custom, setCustom] = useState(() => parseSize(isPreset ? '50x30' : format) ?? { w: 50, h: 30 });
   const [showCustom, setShowCustom] = useState(!isPreset);
   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
+  const [printer, setPrinter] = useState<LabelPrinter>(getLabelPrinter);
+  const choosePrinter = (p: LabelPrinter) => {
+    setPrinter(p);
+    saveLabelPrinter(p);
+  };
+  const paper = printedPageMm(format, printer);
+  const paperName = paper ? `${paper.w} × ${paper.h} mm` : '';
   const s = sample ?? DEFAULT_SAMPLE;
 
   const pick = (f: LabelFormat) => {
@@ -140,9 +147,9 @@ export default function LabelPrintSheet({
   const print = async () => {
     setBusy('print');
     try {
-      // Labels: exact label size on each printed page (never A4).
-      await printPdf(withLabelFormat(path, format), { pageMm: parseSize(format) ?? undefined });
-      if (format !== 'a4') showToast(`Imprimante d’étiquettes · papier ${labelFormatName(format).replace('Étiquette ', '')} · Portrait`, 'info', 6000);
+      // Labels: one label per page, page = the printer's paper (never A4, never rotated).
+      await printPdf(withLabelFormat(path, format, printer), { pageMm: paper ?? undefined });
+      if (paper) showToast(`Papier « ${paperName} » · Taille réelle · Marges : aucune`, 'info', 6000);
     } catch (e) {
       showToast((e as Error).message || 'Impression impossible', 'error');
     } finally {
@@ -154,8 +161,8 @@ export default function LabelPrintSheet({
     setBusy('download');
     try {
       const name = format === 'a4' ? `${filename}.pdf` : `${filename}-${format}.pdf`;
-      await downloadAuthed(withLabelFormat(path, format), name);
-      showToast(format === 'a4' ? 'Feuille A4 prête à imprimer' : 'PDF prêt : imprimez sur la TSC en « Taille réelle »', 'success', 6000);
+      await downloadAuthed(withLabelFormat(path, format, printer), name);
+      showToast(format === 'a4' ? 'Feuille A4 prête à imprimer' : `PDF prêt : papier « ${paperName} », Taille réelle, marges aucune`, 'success', 6000);
       onClose();
     } catch (e) {
       showToast((e as Error).message || 'Téléchargement impossible', 'error');
@@ -172,7 +179,7 @@ export default function LabelPrintSheet({
         {/* Printer + label coming out */}
         <div className="flex flex-col items-center justify-center rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.18),transparent_70%)] px-3 pb-4 pt-2">
           <div className="relative z-10 flex h-14 w-[210px] items-end justify-center rounded-t-2xl rounded-b-md bg-gradient-to-b from-slate-700 to-slate-900 shadow-lg">
-            <span className="absolute left-4 top-3 text-[9px] font-black tracking-[0.2em] text-white/70">TSC</span>
+            <span className="absolute left-4 top-3 text-[9px] font-black tracking-[0.2em] text-white/70">{printer === '80' ? '80 mm' : 'TSC'}</span>
             <span className="absolute right-4 top-3 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.7)] motion-safe:animate-pulse" aria-hidden />
             <span className="mb-1.5 h-1.5 w-[180px] rounded-full bg-black/80" aria-hidden />
           </div>
@@ -188,7 +195,30 @@ export default function LabelPrintSheet({
         <div className="min-w-0 space-y-4">
           <div>
             <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.14em] text-bd-muted">
-              <Printer size={13} aria-hidden /> Rouleau d'étiquettes (imprimante TSC)
+              <Printer size={13} aria-hidden /> Imprimante
+            </p>
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              {([
+                ['80', 'Imprimante 80 mm', 'Rouleau centré (80mm Series)'],
+                ['label', 'TSC / rouleau à gauche', 'Page = taille de l’étiquette'],
+              ] as const).map(([v, label, hint]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => choosePrinter(v)}
+                  aria-pressed={printer === v}
+                  className={cn(
+                    'bd-focus flex min-h-[52px] flex-col justify-center rounded-2xl border-2 px-3 text-left transition',
+                    printer === v ? 'border-bd-violet bg-bd-lilac/50' : 'border-bd-line/15 bg-bd-surface hover:border-bd-violet/40',
+                  )}
+                >
+                  <span className="text-[13px] font-extrabold text-bd-ink">{label}</span>
+                  <span className="text-[11px] font-bold text-bd-muted">{hint}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.14em] text-bd-muted">
+              <Ruler size={13} aria-hidden /> Taille d'un autocollant
             </p>
             <div className="grid grid-cols-3 gap-2">
               {LABEL_PRESETS.map((p) => {
@@ -252,7 +282,9 @@ export default function LabelPrintSheet({
                 </button>
               </form>
             ) : null}
-            <p className="mt-2 text-[11px] font-bold text-bd-muted">La taille est écrite sur le rouleau. Sinon mesurez une étiquette (sans l'espace entre deux).</p>
+            <p className="mt-2 text-[11px] font-bold text-bd-muted">
+              Mesurez un autocollant : largeur (en travers du rouleau) × hauteur (sans l'espace entre deux).
+            </p>
           </div>
 
           <button
@@ -272,17 +304,23 @@ export default function LabelPrintSheet({
           {format !== 'a4' ? (
             <details className="group rounded-2xl bg-bd-lilac/40 p-3 text-[13px] font-semibold text-bd-ink">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-extrabold">
-                <Printer size={15} className="text-bd-violet" aria-hidden /> Comment imprimer avec la TSC TE200
+                <Printer size={15} className="text-bd-violet" aria-hidden /> Réglage de l'imprimante (une seule fois)
                 <ChevronDown size={15} className="ml-auto transition group-open:rotate-180" aria-hidden />
               </summary>
               <ol className="mt-2 space-y-1">
-                <li>1. Ouvrez le PDF → <strong>Imprimer</strong> → imprimante <strong>TSC TE200</strong>.</li>
                 <li>
-                  2. <strong>Préférences</strong> → Papier : <strong>{size ? `${size.w} × ${size.h} mm` : ''}</strong> (une seule fois, Windows s'en souvient).
+                  1. Windows : <strong>Imprimantes et scanners</strong> → <strong>Propriétés du serveur d'impression</strong> → <strong>Formulaires</strong> →
+                  « Créer un nouveau formulaire » : <strong>{paperName}</strong>, marges 0 → Enregistrer.
                 </li>
-                <li>3. Échelle : <strong>« Taille réelle »</strong> (100 %), pas « Ajuster ».</li>
-                <li>4. Une étiquette par page : chaque produit tombe sur son autocollant.</li>
-                <li>Si l'impression se décale : lancez le calibrage du rouleau (bouton FEED / « Calibrer » dans les préférences TSC).</li>
+                <li>
+                  2. Imprimante → <strong>Options d'impression</strong> → Papier : ce formulaire (<strong>{paperName}</strong>).
+                </li>
+                <li>
+                  3. Boîte d'impression : Taille du papier <strong>{paperName}</strong> · Mise à l'échelle <strong>« Taille réelle »</strong> (jamais « Ajuster ») ·
+                  Marges <strong>Aucune</strong>. Chrome s'en souvient.
+                </li>
+                <li>4. Une étiquette par page : chaque produit tombe sur son autocollant, à l'endroit.</li>
+                <li>Si ça se décale d'une étiquette à l'autre : mettez l'imprimante en mode étiquette (détection de l'espace) ou ajoutez l'espace entre deux autocollants à la hauteur.</li>
               </ol>
             </details>
           ) : null}

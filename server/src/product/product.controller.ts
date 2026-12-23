@@ -324,9 +324,9 @@ export class ProductController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: "Barcode labels for the products matching the filters: A4 sheet (3×4) or label roll (?format=50x30)" })
   async exportQrCards(@Query() query: LabelExportQueryDto, @Res() res: Response) {
-    const { format, ...filters } = query;
+    const { format, paper, ...filters } = query;
     const products = await this.productService.findForQrCards(filters);
-    const buffer = await buildProductLabels(products, format);
+    const buffer = await buildProductLabels(products, format, paper);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${format && format !== "a4" ? `etiquettes-${format}` : "etiquettes-produits"}.pdf"`);
     res.send(buffer);
@@ -336,9 +336,9 @@ export class ProductController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: "Barcode label for one product (same card format as the sheet)" })
-  async exportOneQrCard(@Param("id") id: string, @Query("format") format: string | undefined, @Res() res: Response) {
+  async exportOneQrCard(@Param("id") id: string, @Query("format") format: string | undefined, @Query("paper") paper: string | undefined, @Res() res: Response) {
     const p = await this.productService.findOne(id);
-    const buffer = await buildProductLabels([{ id: p.id, ref: p.ref, productName: p.productName, description: p.description, PrixVente: p.PrixVente }], format);
+    const buffer = await buildProductLabels([{ id: p.id, ref: p.ref, productName: p.productName, description: p.description, PrixVente: p.PrixVente }], format, paper);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="etiquette-${(p.ref || p.id).replace(/[^\w-]/g, "")}.pdf"`);
     res.send(buffer);

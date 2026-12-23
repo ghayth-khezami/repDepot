@@ -22,6 +22,18 @@ export const LABEL_MAX_MM = { w: 108, h: 160 } as const; // TE200: 108 mm print 
 /** "a4" = the old A4 sheet of 12 cards; "50x30" = a 50 × 30 mm label roll. */
 export type LabelFormat = { kind: "a4" } | { kind: "roll"; w: number; h: number };
 
+/**
+ * Printable width of the label printer, in mm ("72" for an 80 mm printer). The stickers of its roll are
+ * centred under the print head, so each page is this wide and the label is drawn in the middle: the
+ * driver's paper is then « 72 × label height » and nothing is rotated or enlarged. Empty = page as wide
+ * as the label (printers whose roll is pushed against the left edge, like the TSC TE200).
+ */
+export function parsePaperWidth(raw?: string | null): number | null {
+  const n = Number((raw ?? "").trim());
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.min(LABEL_MAX_MM.w, Math.max(LABEL_MIN_MM.w, n));
+}
+
 export function parseLabelFormat(raw?: string | null): LabelFormat {
   const m = (raw ?? "").trim().toLowerCase().match(/^(\d{2,3}(?:\.\d)?)x(\d{2,3}(?:\.\d)?)$/);
   if (!m) return { kind: "a4" };
@@ -39,7 +51,7 @@ function setNameFont(doc: any, text: string, bold: boolean) {
   else doc.setFont("helvetica", bold ? "bold" : "normal");
 }
 
-function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
+function drawLabel(doc: any, p: QrCardProduct, w: number, h: number, ox = 0) {
   const pad = clamp(h * 0.07, 1.5, 3);
   const tw = w - 2 * pad;
   doc.setTextColor(0, 0, 0);
@@ -55,7 +67,7 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(refSize);
   const refBase = h - pad;
-  doc.text(fitLine(doc, bc.text, tw), w / 2, refBase, { align: "center" });
+  doc.text(fitLine(doc, bc.text, tw), ox + w / 2, refBase, { align: "center" });
 
   // Barcode: bars = a whole number of printer dots (203 dpi) → sharp edges, reliable scans;
   // ≥ 10 modules of white on each side; at most 4 dots (0.5 mm) per module.
@@ -65,7 +77,7 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
   const barH = clamp(h * 0.34, 5, 22);
   const barBottom = refBase - refSize * PT - 0.6;
   const barTop = barBottom - barH;
-  drawCode128(doc, bc.text, (w - barW) / 2, barTop, moduleW, barH, [0, 0, 0]);
+  drawCode128(doc, bc.text, ox + (w - barW) / 2, barTop, moduleW, barH, [0, 0, 0]);
 
   // Top line: price on the right, name on the left
   let y = pad;
@@ -76,7 +88,7 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
   while (doc.getTextWidth(priceText) > tw * 0.5 && doc.getFontSize() > 6) doc.setFontSize(doc.getFontSize() - 0.5);
   const priceW = doc.getTextWidth(priceText);
   const priceH = doc.getFontSize() * PT;
-  doc.text(priceText, w - pad, y + priceH, { align: "right" });
+  doc.text(priceText, ox + w - pad, y + priceH, { align: "right" });
 
   const nameW = tw - priceW - 1.5;
   setNameFont(doc, p.productName, true);
@@ -86,7 +98,7 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
   const nameLines = clampLines(doc, p.productName, nameW, y + priceH + lh(nameSize) < room - lh(descSize) ? 2 : 1);
   nameLines.forEach((line, i) => {
     y = i === 0 ? pad + priceH : y + lh(nameSize);
-    doc.text(line, pad, y);
+    doc.text(line, ox + pad, y);
   });
 
   const desc = (p.description ?? "").trim();
@@ -98,29 +110,31 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number) {
       y += 0.4;
       clampLines(doc, desc, tw, Math.min(lines, 4)).forEach((line) => {
         y += lh(descSize);
-        doc.text(line, pad, y);
+        doc.text(line, ox + pad, y);
       });
     }
   }
 }
 
-/** One label per page, page = label size. */
-export function buildLabelRollPdf(products: QrCardProduct[], w: number, h: number): Buffer {
-  const doc: any = createPdf({ unit: "mm", format: [w, h], orientation: w >= h ? "landscape" : "portrait" });
+/** One label per page; page = label size, or printer width × label height with the label centred. */
+export function buildLabelRollPdf(products: QrCardProduct[], w: number, h: number, paperW?: number | null): Buffer {
+  const pw = paperW && paperW > w ? paperW : w;
+  const ox = (pw - w) / 2;
+  const doc: any = createPdf({ unit: "mm", format: [pw, h], orientation: pw >= h ? "landscape" : "portrait" });
   doc.setProperties({ title: `Étiquettes ${w}×${h} mm — Bébé-Dépôt` });
   if (!products.length) {
     doc.setFontSize(8);
-    doc.text("Aucun produit", w / 2, h / 2, { align: "center" });
+    doc.text("Aucun produit", pw / 2, h / 2, { align: "center" });
   }
   products.forEach((p, i) => {
-    if (i > 0) doc.addPage([w, h], w >= h ? "landscape" : "portrait");
-    drawLabel(doc, p, w, h);
+    if (i > 0) doc.addPage([pw, h], pw >= h ? "landscape" : "portrait");
+    drawLabel(doc, p, w, h, ox);
   });
   return Buffer.from(doc.output("arraybuffer"));
 }
 
-/** A4 sheet of cards, or a label roll, depending on `format` ("a4" | "50x30"…). */
-export function buildProductLabels(products: QrCardProduct[], format?: string | null): Promise<Buffer> {
+/** A4 sheet of cards, or a label roll, depending on `format` ("a4" | "50x30"…) and the printer width `paper` ("72"). */
+export function buildProductLabels(products: QrCardProduct[], format?: string | null, paper?: string | null): Promise<Buffer> {
   const f = parseLabelFormat(format);
-  return f.kind === "roll" ? Promise.resolve(buildLabelRollPdf(products, f.w, f.h)) : buildQrCardsPdf(products);
+  return f.kind === "roll" ? Promise.resolve(buildLabelRollPdf(products, f.w, f.h, parsePaperWidth(paper))) : buildQrCardsPdf(products);
 }

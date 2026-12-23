@@ -118,4 +118,8 @@ describe("Label roll PDF (TSC TE200)", () => {
     expect((text.match(/\/Type \/Page[^s]/g) ?? []).length).toBe(3);
     expect(text).toMatch(/\/MediaBox \[0 0 141\.7\d* 85\.0\d*\]/);
   }, 30000);
+  it("80 mm printer: page = 72 mm × label height, label centred", () => {
+    const pdf: Buffer = buildLabelRollPdf([{ id: "id-1", ref: "D-1-01", productName: "Pull", description: null, PrixVente: 30 }], 40, 30, 72);
+    expect(pdf.toString("latin1")).toMatch(/\/MediaBox \[0 0 204\.0\d* 85\.0\d*\]/);
+  }, 30000);
 });

@@ -104,9 +104,14 @@ export class DepotController {
 
   @Get("depots/:id/labels.pdf")
   @ApiOperation({ summary: "Per-article barcode labels for this contract: A4 sheet, or label roll with ?format=50x30" })
-  async labelsPdf(@Param("id", ParseUUIDPipe) id: string, @Query("format") format: string | undefined, @Res() res: Response) {
+  async labelsPdf(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query("format") format: string | undefined,
+    @Query("paper") paper: string | undefined,
+    @Res() res: Response,
+  ) {
     const products = await this.depotService.labelProducts(id);
-    const buffer = await buildProductLabels(products, format);
+    const buffer = await buildProductLabels(products, format, paper);
     sendPdf(res, buffer, `etiquettes-${id.slice(0, 8)}.pdf`, false);
   }
 }

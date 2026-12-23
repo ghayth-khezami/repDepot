@@ -110,4 +110,8 @@ export class LabelExportQueryDto extends ProductQueryDto {
   @IsOptional()
   @Matches(/^(a4|\d{2,3}(\.\d)?x\d{2,3}(\.\d)?)$/i)
   format?: string;
+  @ApiPropertyOptional({ description: "Largeur imprimable de l'imprimante en mm (ex. 72 pour une 80 mm) : étiquette centrée sur cette largeur" })
+  @IsOptional()
+  @Matches(/^\d{2,3}(\.\d)?$/)
+  paper?: string;
 }

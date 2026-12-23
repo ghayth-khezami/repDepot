@@ -42,9 +42,43 @@ export function saveLabelFormat(f: LabelFormat) {
   }
 }
 
-/** Adds `format=` to an export path (which may already have a query string). */
-export function withLabelFormat(path: string, f: LabelFormat = getLabelFormat()) {
-  return `${path}${path.includes('?') ? '&' : '?'}format=${f}`;
+/**
+ * The label printer:
+ *  - "80": 80 mm roll printer (« 80mm Series Printer »), 72 mm printable, stickers centred under the
+ *    head → each page is 72 mm wide × label height with the label in the middle (default);
+ *  - "label": page = label size (roll against the left edge, e.g. TSC TE200).
+ */
+export type LabelPrinter = '80' | 'label';
+const PRINTER_KEY = 'bd-label-printer';
+export const PRINTER_80_WIDTH_MM = 72;
+
+export function getLabelPrinter(): LabelPrinter {
+  try {
+    return localStorage.getItem(PRINTER_KEY) === 'label' ? 'label' : '80';
+  } catch {
+    return '80';
+  }
+}
+
+export function saveLabelPrinter(p: LabelPrinter) {
+  try {
+    localStorage.setItem(PRINTER_KEY, p);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Size of one printed page (= the paper to set in the printer) for a label format. */
+export function printedPageMm(f: LabelFormat, printer: LabelPrinter = getLabelPrinter()): { w: number; h: number } | null {
+  const s = parseSize(f);
+  if (!s) return null;
+  return { w: printer === '80' ? Math.max(PRINTER_80_WIDTH_MM, s.w) : s.w, h: s.h };
+}
+
+/** Adds `format=` (and the printer width) to an export path (which may already have a query string). */
+export function withLabelFormat(path: string, f: LabelFormat = getLabelFormat(), printer: LabelPrinter = getLabelPrinter()) {
+  const paper = f !== 'a4' && printer === '80' ? `&paper=${PRINTER_80_WIDTH_MM}` : '';
+  return `${path}${path.includes('?') ? '&' : '?'}format=${f}${paper}`;
 }
 
 export function labelFormatName(f: LabelFormat) {
