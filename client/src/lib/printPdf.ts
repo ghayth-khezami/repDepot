@@ -49,8 +49,11 @@ interface PageImage {
 /** PDF pages → PNG images (~300 dpi, capped for memory). */
 async function renderPages(blob: Blob): Promise<PageImage[]> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const workerUrl = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  if (!pdfjs.GlobalWorkerOptions.workerPort) {
+    // Bundled as a .js worker: servers often send .mjs files with a MIME type browsers refuse to run.
+    const PdfWorker = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker')).default;
+    pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
+  }
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
   const pages: PageImage[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
