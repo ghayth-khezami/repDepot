@@ -122,4 +122,14 @@ describe("Label roll PDF (TSC TE200)", () => {
     const pdf: Buffer = buildLabelRollPdf([{ id: "id-1", ref: "D-1-01", productName: "Pull", description: null, PrixVente: 30 }], 40, 30, 72);
     expect(pdf.toString("latin1")).toMatch(/\/MediaBox \[0 0 204\.0\d* 85\.0\d*\]/);
   }, 30000);
+  it("custom layout: parsed, clamped, drawn; invalid → null", () => {
+    const { parseLayout } = require("../common/label-roll-pdf");
+    const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h, show: true, size: 8, align: "left", bold: false });
+    const layout = { dx: 99, dy: 0, name: box(2, 2, 30, 8), desc: box(2, 10, 46, 5), price: box(30, 2, 18, 5), barcode: box(2, 16, 46, 8), ref: box(2, 25, 46, 3) };
+    expect(parseLayout(JSON.stringify(layout), 50, 30).dx).toBe(20);
+    expect(parseLayout("not json", 50, 30)).toBeNull();
+    expect(parseLayout(JSON.stringify({ dx: 0, dy: 0 }), 50, 30)).toBeNull();
+    const pdf: Buffer = buildLabelRollPdf([{ id: "id-1", ref: "D-1-01", productName: "Pull", description: "Bon état", PrixVente: 30 }], 50, 30, 72, parseLayout(JSON.stringify(layout), 50, 30));
+    expect(pdf.toString("latin1")).toMatch(/\/MediaBox \[0 0 204\.0\d* 85\.0\d*\]/);
+  }, 30000);
 });

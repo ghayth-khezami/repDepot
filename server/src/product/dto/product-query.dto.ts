@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
-import { IsOptional, IsString, IsBoolean, IsNumber, IsEnum, IsUUID , IsIn, Matches } from "class-validator";
+import { IsOptional, IsString, IsBoolean, IsNumber, IsEnum, IsUUID , IsIn, Matches, MaxLength } from "class-validator";
 import { ProductStatus } from "@prisma/client";
 import { Type } from "class-transformer";
 import { PaginationDto } from "../../common/dto/pagination.dto";
@@ -114,4 +114,8 @@ export class LabelExportQueryDto extends ProductQueryDto {
   @IsOptional()
   @Matches(/^\d{2,3}(\.\d)?$/)
   paper?: string;
+  @ApiPropertyOptional({ description: "Mise en page personnalisée de l'étiquette (JSON de l'éditeur : positions en mm)" })
+  @IsOptional()
+  @MaxLength(4000)
+  layout?: string;
 }

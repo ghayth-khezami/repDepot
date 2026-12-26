@@ -1,19 +1,36 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Download, FileText, Printer, Ruler } from 'lucide-react';
+import { Check, ChevronDown, Download, FileText, Printer, Ruler, X } from 'lucide-react';
 import { BottomSheet } from '../../components/ui';
 import Barcode from '../../components/Barcode';
 import { useToast } from '../../context/ToastContext';
 import { downloadAuthed } from '../../lib/download';
 import { printPdf } from '../../lib/printPdf';
 import { cn } from '../../lib/cn';
-import { LABEL_LIMITS, LABEL_PRESETS, getLabelFormat, getLabelPrinter, labelFormatName, parseSize, printedPageMm, saveLabelFormat, saveLabelPrinter, withLabelFormat, type LabelFormat, type LabelPrinter } from '../../lib/labelFormat';
+import {
+  LABEL_LIMITS,
+  LABEL_PRESETS,
+  defaultLayout,
+  getCustomPaperWidth,
+  getLabelFormat,
+  getLabelLayout,
+  getLabelPrinter,
+  getSavedSizes,
+  labelFormatName,
+  parseSize,
+  printedPageMm,
+  saveCustomPaperWidth,
+  saveLabelFormat,
+  saveLabelLayout,
+  saveLabelPrinter,
+  setSavedSizes,
+  withLabelFormat,
+  type LabelFormat,
+  type LabelLayout,
+  type LabelPrinter,
+} from '../../lib/labelFormat';
+import LabelEditor, { type LabelSample } from './LabelEditor';
 
-export interface LabelSample {
-  name: string;
-  description?: string | null;
-  price: string;
-  ref?: string | null;
-}
+export type { LabelSample };
 
 /** What a label sheet prints: one product, a contract's products, or a filtered list. */
 export interface LabelTarget {
@@ -44,52 +61,18 @@ export function contractLabelTarget(c: { id: string; contractNumber?: string | n
 
 const DEFAULT_SAMPLE: LabelSample = { name: 'Poussette Chicco Liteway', description: 'Pliable, habillage pluie, très bon état', price: '185,00 TND', ref: 'D-12-03' };
 
-/** Miniature of the printed label, at the real proportions (same layout as the server PDF). */
-function LabelPreview({ format, sample }: { format: LabelFormat; sample: LabelSample }) {
-  const size = parseSize(format);
+/** Miniature of the A4 sheet of 12 cards. */
+function A4Preview({ sample }: { sample: LabelSample }) {
   const code = sample.ref || 'BD';
-  if (!size) {
-    // A4 sheet of 12 cards
-    return (
-      <div className="mx-auto grid aspect-[210/297] w-[150px] grid-cols-3 grid-rows-4 gap-[3px] rounded-md bg-white p-[7px] shadow-lg ring-1 ring-black/10">
-        {Array.from({ length: 12 }, (_, i) => (
-          <div key={i} className="flex flex-col items-center justify-center gap-[2px] rounded-[2px] border border-dashed border-violet-200 px-[3px]">
-            <Barcode value={code} className="h-[10px] w-full" />
-            <span className="h-[2px] w-3/4 rounded bg-slate-800" />
-            <span className="h-[2px] w-1/2 rounded bg-pink-600" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  const px = Math.min(250 / size.w, 140 / size.h); // px per mm
-  const pad = Math.min(3, Math.max(1.5, size.h * 0.07));
-  const nameFs = Math.min(14, Math.max(6.5, size.h * 0.3)) * 0.3528 * px;
-  const barH = Math.min(22, Math.max(5, size.h * 0.34)) * px;
   return (
-    <div
-      className="relative flex flex-col overflow-hidden rounded-[6px] bg-white text-black shadow-[0_10px_24px_rgba(15,10,40,0.22)] ring-1 ring-black/10"
-      style={{ width: size.w * px, height: size.h * px, padding: pad * px }}
-    >
-      <div className="flex min-h-0 flex-1 flex-col leading-[1.15]" style={{ fontSize: nameFs }}>
-        <div className="flex items-start justify-between gap-1">
-          <span className="line-clamp-2 min-w-0 font-extrabold">{sample.name}</span>
-          <span className="shrink-0 font-black" style={{ fontSize: nameFs * 1.25 }}>
-            {sample.price}
-          </span>
+    <div className="mx-auto grid aspect-[210/297] w-[150px] grid-cols-3 grid-rows-4 gap-[3px] rounded-md bg-white p-[7px] shadow-lg ring-1 ring-black/10">
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i} className="flex flex-col items-center justify-center gap-[2px] rounded-[2px] border border-dashed border-violet-200 px-[3px]">
+          <Barcode value={code} className="h-[10px] w-full" />
+          <span className="h-[2px] w-3/4 rounded bg-slate-800" />
+          <span className="h-[2px] w-1/2 rounded bg-pink-600" />
         </div>
-        {sample.description ? (
-          <span className="line-clamp-2 text-black/75" style={{ fontSize: nameFs * 0.72 }}>
-            {sample.description}
-          </span>
-        ) : null}
-      </div>
-      <div className="mx-auto w-[78%] shrink-0" style={{ height: barH }}>
-        <Barcode value={code} className="h-full w-full" />
-      </div>
-      <span className="shrink-0 text-center font-bold leading-none" style={{ fontSize: nameFs * 0.7, marginTop: 0.6 * px }}>
-        {code}
-      </span>
+      ))}
     </div>
   );
 }
@@ -105,7 +88,7 @@ export default function LabelPrintSheet({
   filename,
   subtitle,
   sample,
-  printable = false,
+  printable = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -114,41 +97,76 @@ export default function LabelPrintSheet({
   filename: string;
   subtitle?: string;
   sample?: LabelSample;
-  /** « Imprimer directement » button (contract page only; products and déposants: download only). */
+  /** « Imprimer directement » button: opens the print dialog on a page that centres each label. */
   printable?: boolean;
 }) {
   const { showToast } = useToast();
   const [format, setFormat] = useState<LabelFormat>(getLabelFormat);
+  const [saved, setSaved] = useState<LabelFormat[]>(getSavedSizes);
   const isPreset = format === 'a4' || LABEL_PRESETS.some((p) => p.value === format);
+  const isSaved = saved.includes(format);
   const [custom, setCustom] = useState(() => parseSize(isPreset ? '50x30' : format) ?? { w: 50, h: 30 });
-  const [showCustom, setShowCustom] = useState(!isPreset);
+  const [showCustom, setShowCustom] = useState(!isPreset && !isSaved);
   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
   const [printer, setPrinter] = useState<LabelPrinter>(getLabelPrinter);
+  const [customPaper, setCustomPaper] = useState(getCustomPaperWidth);
+  const [layout, setLayout] = useState<LabelLayout | null>(() => getLabelLayout(format));
   const choosePrinter = (p: LabelPrinter) => {
     setPrinter(p);
     saveLabelPrinter(p);
   };
-  const paper = printedPageMm(format, printer);
+  const changePaper = (n: number) => {
+    const v = Math.min(LABEL_LIMITS.maxW, Math.max(LABEL_LIMITS.minW, Math.round(n || 0)));
+    setCustomPaper(v);
+    saveCustomPaperWidth(v);
+  };
+  const paper = printedPageMm(format, printer, customPaper);
   const paperName = paper ? `${paper.w} × ${paper.h} mm` : '';
   const s = sample ?? DEFAULT_SAMPLE;
 
   const pick = (f: LabelFormat) => {
     setFormat(f);
     saveLabelFormat(f);
+    setLayout(getLabelLayout(f));
+  };
+  const editLayout = (l: LabelLayout) => {
+    setLayout(l);
+    saveLabelLayout(format, l);
+  };
+  const resetLayout = () => {
+    const sz = parseSize(format);
+    if (!sz) return;
+    saveLabelLayout(format, null);
+    setLayout(defaultLayout(sz.w, sz.h));
   };
   const applyCustom = (w: number, h: number) => {
     const cw = Math.round(Math.min(LABEL_LIMITS.maxW, Math.max(LABEL_LIMITS.minW, w || 0)));
     const ch = Math.round(Math.min(LABEL_LIMITS.maxH, Math.max(LABEL_LIMITS.minH, h || 0)));
+    const f: LabelFormat = `${cw}x${ch}`;
     setCustom({ w: cw, h: ch });
-    pick(`${cw}x${ch}`);
+    if (!LABEL_PRESETS.some((p) => p.value === f) && !saved.includes(f)) {
+      const next = [f, ...saved].slice(0, 8);
+      setSaved(next);
+      setSavedSizes(next);
+    }
+    pick(f);
   };
+  const forgetSize = (f: LabelFormat) => {
+    const next = saved.filter((v) => v !== f);
+    setSaved(next);
+    setSavedSizes(next);
+    saveLabelLayout(f, null);
+    if (format === f) pick('50x30');
+  };
+
+  const target = () => withLabelFormat(path, format, printer, layout, customPaper);
 
   /** Straight to the printer: the print dialog opens (choose the TSC, or any printer). */
   const print = async () => {
     setBusy('print');
     try {
       // Labels: one label per page, page = the printer's paper (never A4, never rotated).
-      await printPdf(withLabelFormat(path, format, printer), { pageMm: paper ?? undefined });
+      await printPdf(target(), { pageMm: paper ?? undefined });
       if (paper) showToast(`Papier « ${paperName} » · Taille réelle · Marges : aucune`, 'info', 6000);
     } catch (e) {
       showToast((e as Error).message || 'Impression impossible', 'error');
@@ -161,7 +179,7 @@ export default function LabelPrintSheet({
     setBusy('download');
     try {
       const name = format === 'a4' ? `${filename}.pdf` : `${filename}-${format}.pdf`;
-      await downloadAuthed(withLabelFormat(path, format, printer), name);
+      await downloadAuthed(target(), name);
       showToast(format === 'a4' ? 'Feuille A4 prête à imprimer' : `PDF prêt : papier « ${paperName} », Taille réelle, marges aucune`, 'success', 6000);
       onClose();
     } catch (e) {
@@ -175,20 +193,17 @@ export default function LabelPrintSheet({
 
   return (
     <BottomSheet open={open} onClose={onClose} title="Imprimer les étiquettes code-barres" wide>
-      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        {/* Printer + label coming out */}
-        <div className="flex flex-col items-center justify-center rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.18),transparent_70%)] px-3 pb-4 pt-2">
-          <div className="relative z-10 flex h-14 w-[210px] items-end justify-center rounded-t-2xl rounded-b-md bg-gradient-to-b from-slate-700 to-slate-900 shadow-lg">
-            <span className="absolute left-4 top-3 text-[9px] font-black tracking-[0.2em] text-white/70">{printer === '80' ? '80 mm' : 'TSC'}</span>
-            <span className="absolute right-4 top-3 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.7)] motion-safe:animate-pulse" aria-hidden />
-            <span className="mb-1.5 h-1.5 w-[180px] rounded-full bg-black/80" aria-hidden />
-          </div>
-          <div className="-mt-1 overflow-hidden px-4 pb-4 pt-1">
-            <div key={format} className="bd-label-feed">
-              <LabelPreview format={format} sample={s} />
+      <div className="grid gap-5 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        {/* Label editor: move the elements where you want them */}
+        <div className="min-w-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.18),transparent_70%)] px-3 pb-4 pt-3">
+          {size && layout ? (
+            <LabelEditor key={format} size={size} pageW={paper?.w ?? size.w} layout={layout} onChange={editLayout} onReset={resetLayout} sample={s} />
+          ) : (
+            <div className="py-4">
+              <A4Preview sample={s} />
             </div>
-          </div>
-          <p className="text-center text-xs font-extrabold text-bd-ink">{labelFormatName(format)}</p>
+          )}
+          <p className="mt-3 text-center text-xs font-extrabold text-bd-ink">{labelFormatName(format)}</p>
           {subtitle ? <p className="text-center text-[11px] font-bold text-bd-muted">{subtitle}</p> : null}
         </div>
 
@@ -197,10 +212,11 @@ export default function LabelPrintSheet({
             <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.14em] text-bd-muted">
               <Printer size={13} aria-hidden /> Imprimante
             </p>
-            <div className="mb-3 grid grid-cols-2 gap-2">
+            <div className="mb-3 grid grid-cols-3 gap-2">
               {([
-                ['80', 'Imprimante 80 mm', 'Rouleau centré (80mm Series)'],
-                ['label', 'TSC / rouleau à gauche', 'Page = taille de l’étiquette'],
+                ['80', 'Imprimante 80 mm', 'Papier 72 mm, centré'],
+                ['label', 'TSC / à gauche', 'Papier = étiquette'],
+                ['custom', 'Autre papier', 'Largeur au choix'],
               ] as const).map(([v, label, hint]) => (
                 <button
                   key={v}
@@ -208,15 +224,29 @@ export default function LabelPrintSheet({
                   onClick={() => choosePrinter(v)}
                   aria-pressed={printer === v}
                   className={cn(
-                    'bd-focus flex min-h-[52px] flex-col justify-center rounded-2xl border-2 px-3 text-left transition',
+                    'bd-focus flex min-h-[52px] flex-col justify-center rounded-2xl border-2 px-2 text-left transition',
                     printer === v ? 'border-bd-violet bg-bd-lilac/50' : 'border-bd-line/15 bg-bd-surface hover:border-bd-violet/40',
                   )}
                 >
-                  <span className="text-[13px] font-extrabold text-bd-ink">{label}</span>
-                  <span className="text-[11px] font-bold text-bd-muted">{hint}</span>
+                  <span className="text-[12px] font-extrabold leading-tight text-bd-ink">{label}</span>
+                  <span className="text-[10px] font-bold leading-tight text-bd-muted">{hint}</span>
                 </button>
               ))}
             </div>
+            {printer === 'custom' ? (
+              <label className="mb-3 block text-xs font-extrabold text-bd-muted">
+                Largeur du papier de l'imprimante (mm)
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={LABEL_LIMITS.minW}
+                  max={LABEL_LIMITS.maxW}
+                  value={customPaper}
+                  onChange={(e) => changePaper(Number(e.target.value))}
+                  className="bd-focus mt-1 block min-h-[44px] w-full rounded-xl border border-bd-line/20 bg-bd-surface px-3 text-base font-bold text-bd-ink"
+                />
+              </label>
+            ) : null}
             <p className="mb-1.5 flex items-center gap-1.5 text-xs font-black uppercase tracking-[0.14em] text-bd-muted">
               <Ruler size={13} aria-hidden /> Taille d'un autocollant
             </p>
@@ -246,13 +276,37 @@ export default function LabelPrintSheet({
               })}
             </div>
 
+            {saved.length ? (
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Mes formats personnalisés">
+                {saved.map((f) => {
+                  const ps = parseSize(f)!;
+                  const active = format === f;
+                  return (
+                    <span key={f} className={cn('inline-flex items-center overflow-hidden rounded-xl border-2', active ? 'border-bd-violet bg-bd-lilac/50' : 'border-bd-line/15 bg-bd-surface')}>
+                      <button
+                        type="button"
+                        onClick={() => (setShowCustom(false), setCustom(ps), pick(f))}
+                        aria-pressed={active}
+                        className="bd-focus min-h-[40px] px-3 text-[13px] font-extrabold tabular-nums text-bd-ink"
+                      >
+                        {ps.w}×{ps.h} <span className="text-[10px] font-bold text-bd-muted">perso</span>
+                      </button>
+                      <button type="button" onClick={() => forgetSize(f)} aria-label={`Supprimer le format ${ps.w}×${ps.h}`} className="bd-focus grid h-10 w-8 place-items-center text-bd-muted hover:text-red-600">
+                        <X size={14} aria-hidden />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            ) : null}
+
             <button
               type="button"
               onClick={() => setShowCustom((v) => !v)}
               aria-expanded={showCustom}
-              className={cn('bd-focus mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-2xl border-2 px-3 text-sm font-extrabold text-bd-ink', !isPreset ? 'border-bd-violet bg-bd-lilac/50' : 'border-bd-line/15')}
+              className={cn('bd-focus mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-2xl border-2 px-3 text-sm font-extrabold text-bd-ink', !isPreset && !isSaved ? 'border-bd-violet bg-bd-lilac/50' : 'border-bd-line/15')}
             >
-              <Ruler size={16} className="text-bd-violet" aria-hidden /> Autre taille {!isPreset && size ? `· ${size.w}×${size.h} mm` : ''}
+              <Ruler size={16} className="text-bd-violet" aria-hidden /> Taille personnalisée {!isPreset && size ? `· ${size.w}×${size.h} mm` : ''}
               <ChevronDown size={16} className={cn('ml-auto transition', showCustom && 'rotate-180')} aria-hidden />
             </button>
             {showCustom ? (
