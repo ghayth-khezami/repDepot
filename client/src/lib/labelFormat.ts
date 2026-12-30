@@ -89,21 +89,58 @@ export function saveCustomPaperWidth(n: number) {
   }
 }
 
+/** Gap between two stickers on the roll (mm): each page is the sticker + this gap, so the printer feeds exactly one pitch. */
+const GAP_KEY = 'bd-label-gap';
+export const DEFAULT_GAP_MM = 3;
+export const MAX_GAP_MM = 10;
+
+export function getLabelGap(): number {
+  try {
+    const raw = localStorage.getItem(GAP_KEY);
+    const n = raw === null ? DEFAULT_GAP_MM : Number(raw);
+    if (Number.isFinite(n) && n >= 0 && n <= MAX_GAP_MM) return n;
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_GAP_MM;
+}
+
+export function saveLabelGap(n: number) {
+  try {
+    localStorage.setItem(GAP_KEY, String(n));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Size of one printed page (= the paper to set in the printer) for a label format. */
-export function printedPageMm(f: LabelFormat, printer: LabelPrinter = getLabelPrinter(), customPaper: number = getCustomPaperWidth()): { w: number; h: number } | null {
+export function printedPageMm(
+  f: LabelFormat,
+  printer: LabelPrinter = getLabelPrinter(),
+  customPaper: number = getCustomPaperWidth(),
+  gap: number = getLabelGap(),
+): { w: number; h: number } | null {
   const s = parseSize(f);
   if (!s) return null;
   const pw = printer === '80' ? PRINTER_80_WIDTH_MM : printer === 'custom' ? customPaper : s.w;
-  return { w: Math.max(pw, s.w), h: s.h };
+  return { w: Math.max(pw, s.w), h: Math.round((s.h + gap) * 10) / 10 };
 }
 
-/** Adds `format=` (and the printer width, and the custom layout) to an export path (which may already have a query string). */
-export function withLabelFormat(path: string, f: LabelFormat = getLabelFormat(), printer: LabelPrinter = getLabelPrinter(), layout?: LabelLayout | null, customPaper: number = getCustomPaperWidth()) {
-  const page = printedPageMm(f, printer, customPaper);
+/** Adds `format=` (and the printer width, the sticker gap and the custom layout) to an export path (which may already have a query string). */
+export function withLabelFormat(
+  path: string,
+  f: LabelFormat = getLabelFormat(),
+  printer: LabelPrinter = getLabelPrinter(),
+  layout?: LabelLayout | null,
+  customPaper: number = getCustomPaperWidth(),
+  gap: number = getLabelGap(),
+) {
+  const page = printedPageMm(f, printer, customPaper, gap);
   const s = parseSize(f);
   const paper = page && s && page.w > s.w ? `&paper=${page.w}` : '';
+  const g = s && gap > 0 ? `&gap=${gap}` : '';
   const lay = layout && s ? `&layout=${encodeURIComponent(JSON.stringify(roundLayout(layout)))}` : '';
-  return `${path}${path.includes('?') ? '&' : '?'}format=${f}${paper}${lay}`;
+  return `${path}${path.includes('?') ? '&' : '?'}format=${f}${paper}${g}${lay}`;
 }
 
 export function labelFormatName(f: LabelFormat) {

@@ -109,10 +109,11 @@ export class DepotController {
     @Query("format") format: string | undefined,
     @Query("paper") paper: string | undefined,
     @Query("layout") layout: string | undefined,
+    @Query("gap") gap: string | undefined,
     @Res() res: Response,
   ) {
     const products = await this.depotService.labelProducts(id);
-    const buffer = await buildProductLabels(products, format, paper, layout);
+    const buffer = await buildProductLabels(products, format, paper, layout, gap);
     sendPdf(res, buffer, `etiquettes-${id.slice(0, 8)}.pdf`, false);
   }
 }

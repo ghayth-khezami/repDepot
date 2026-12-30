@@ -114,6 +114,10 @@ export class LabelExportQueryDto extends ProductQueryDto {
   @IsOptional()
   @Matches(/^\d{2,3}(\.\d)?$/)
   paper?: string;
+  @ApiPropertyOptional({ description: "Espace entre deux autocollants en mm (ajouté sous chaque étiquette : la page = étiquette + espace)" })
+  @IsOptional()
+  @Matches(/^\d{1,2}(\.\d)?$/)
+  gap?: string;
   @ApiPropertyOptional({ description: "Mise en page personnalisée de l'étiquette (JSON de l'éditeur : positions en mm)" })
   @IsOptional()
   @MaxLength(4000)

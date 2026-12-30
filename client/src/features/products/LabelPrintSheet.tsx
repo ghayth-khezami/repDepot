@@ -12,14 +12,17 @@ import {
   defaultLayout,
   getCustomPaperWidth,
   getLabelFormat,
+  getLabelGap,
   getLabelLayout,
   getLabelPrinter,
   getSavedSizes,
   labelFormatName,
+  MAX_GAP_MM,
   parseSize,
   printedPageMm,
   saveCustomPaperWidth,
   saveLabelFormat,
+  saveLabelGap,
   saveLabelLayout,
   saveLabelPrinter,
   setSavedSizes,
@@ -110,17 +113,23 @@ export default function LabelPrintSheet({
   const [busy, setBusy] = useState<'print' | 'download' | null>(null);
   const [printer, setPrinter] = useState<LabelPrinter>(getLabelPrinter);
   const [customPaper, setCustomPaper] = useState(getCustomPaperWidth);
+  const [gap, setGap] = useState(getLabelGap);
   const [layout, setLayout] = useState<LabelLayout | null>(() => getLabelLayout(format));
   const choosePrinter = (p: LabelPrinter) => {
     setPrinter(p);
     saveLabelPrinter(p);
+  };
+  const changeGap = (n: number) => {
+    const v = Math.min(MAX_GAP_MM, Math.max(0, Math.round((n || 0) * 2) / 2));
+    setGap(v);
+    saveLabelGap(v);
   };
   const changePaper = (n: number) => {
     const v = Math.min(LABEL_LIMITS.maxW, Math.max(LABEL_LIMITS.minW, Math.round(n || 0)));
     setCustomPaper(v);
     saveCustomPaperWidth(v);
   };
-  const paper = printedPageMm(format, printer, customPaper);
+  const paper = printedPageMm(format, printer, customPaper, gap);
   const paperName = paper ? `${paper.w} × ${paper.h} mm` : '';
   const s = sample ?? DEFAULT_SAMPLE;
 
@@ -159,7 +168,7 @@ export default function LabelPrintSheet({
     if (format === f) pick('50x30');
   };
 
-  const target = () => withLabelFormat(path, format, printer, layout, customPaper);
+  const target = () => withLabelFormat(path, format, printer, layout, customPaper, gap);
 
   /** Straight to the printer: the print dialog opens (choose the TSC, or any printer). */
   const print = async () => {
@@ -197,7 +206,7 @@ export default function LabelPrintSheet({
         {/* Label editor: move the elements where you want them */}
         <div className="min-w-0 rounded-3xl bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.18),transparent_70%)] px-3 pb-4 pt-3">
           {size && layout ? (
-            <LabelEditor key={format} size={size} pageW={paper?.w ?? size.w} layout={layout} onChange={editLayout} onReset={resetLayout} sample={s} />
+            <LabelEditor key={format} size={size} pageW={paper?.w ?? size.w} gap={gap} layout={layout} onChange={editLayout} onReset={resetLayout} sample={s} />
           ) : (
             <div className="py-4">
               <A4Preview sample={s} />
@@ -339,6 +348,26 @@ export default function LabelPrintSheet({
             <p className="mt-2 text-[11px] font-bold text-bd-muted">
               Mesurez un autocollant : largeur (en travers du rouleau) × hauteur (sans l'espace entre deux).
             </p>
+            {format !== 'a4' ? (
+              <div className="mt-3 rounded-2xl border border-bd-line/15 p-3">
+                <label className="block text-xs font-extrabold text-bd-muted">
+                  Espace entre deux autocollants (mm)
+                  <input
+                    type="number"
+                    step={0.5}
+                    min={0}
+                    max={MAX_GAP_MM}
+                    inputMode="decimal"
+                    value={gap}
+                    onChange={(e) => changeGap(Number(e.target.value))}
+                    className="bd-focus mt-1 block min-h-[44px] w-full rounded-xl border border-bd-line/20 bg-bd-surface px-3 text-base font-bold tabular-nums text-bd-ink"
+                  />
+                </label>
+                <p className="mt-1.5 text-[11px] font-bold text-bd-muted">
+                  Papier à choisir dans l'imprimante : <strong className="text-bd-ink">{paperName}</strong> (étiquette + espace). Sans cela, l'impression se décale à chaque étiquette et deux étiquettes se mélangent sur un autocollant.
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <button
@@ -374,7 +403,7 @@ export default function LabelPrintSheet({
                   Marges <strong>Aucune</strong>. Chrome s'en souvient.
                 </li>
                 <li>4. Une étiquette par page : chaque produit tombe sur son autocollant, à l'endroit.</li>
-                <li>Si ça se décale d'une étiquette à l'autre : mettez l'imprimante en mode étiquette (détection de l'espace) ou ajoutez l'espace entre deux autocollants à la hauteur.</li>
+                <li>Si ça se décale encore : vérifiez l'espace entre deux autocollants (mesurez-le) ou mettez l'imprimante en mode étiquette (détection de l'espace).</li>
               </ol>
             </details>
           ) : null}

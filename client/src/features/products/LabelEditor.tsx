@@ -26,6 +26,7 @@ type Drag = { key: LabelKey; mode: 'move' | 'resize'; sx: number; sy: number; bo
 export default function LabelEditor({
   size,
   pageW,
+  gap = 0,
   layout,
   onChange,
   onReset,
@@ -34,6 +35,8 @@ export default function LabelEditor({
   size: { w: number; h: number };
   /** Width of the paper (≥ label width): the label is centred on it. */
   pageW: number;
+  /** Space between two stickers: the page is `size.h + gap` tall, the label at its top. */
+  gap?: number;
   layout: LabelLayout;
   onChange: (l: LabelLayout) => void;
   onReset: () => void;
@@ -41,7 +44,7 @@ export default function LabelEditor({
 }) {
   const [sel, setSel] = useState<LabelKey>('name');
   const drag = useRef<Drag | null>(null);
-  const px = clamp(Math.min(360 / pageW, 240 / size.h), 1.5, 9); // px per mm
+  const px = clamp(Math.min(360 / pageW, 240 / (size.h + gap)), 1.5, 9); // px per mm
   const offX = (pageW - size.w) / 2;
   const code = sample.ref || 'BD';
   const modules = code128(code).width;
@@ -116,7 +119,7 @@ export default function LabelEditor({
       <div className="flex justify-center overflow-auto pb-1">
         <div
           className="relative shrink-0 rounded-[4px] bg-slate-200/70"
-          style={{ width: pageW * px, height: size.h * px, outline: pageW > size.w ? '1px dashed rgba(100,116,139,.7)' : undefined }}
+          style={{ width: pageW * px, height: (size.h + gap) * px, outline: pageW > size.w || gap > 0 ? '1px dashed rgba(100,116,139,.7)' : undefined }}
           aria-label="Aperçu de l'étiquette"
         >
           <div className="absolute rounded-[3px] bg-white shadow-[0_6px_18px_rgba(15,10,40,0.22)] ring-1 ring-black/15" style={{ left: offX * px, top: 0, width: size.w * px, height: size.h * px }} />

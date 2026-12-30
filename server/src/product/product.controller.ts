@@ -324,9 +324,9 @@ export class ProductController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: "Barcode labels for the products matching the filters: A4 sheet (3×4) or label roll (?format=50x30)" })
   async exportQrCards(@Query() query: LabelExportQueryDto, @Res() res: Response) {
-    const { format, paper, layout, ...filters } = query;
+    const { format, paper, layout, gap, ...filters } = query;
     const products = await this.productService.findForQrCards(filters);
-    const buffer = await buildProductLabels(products, format, paper, layout);
+    const buffer = await buildProductLabels(products, format, paper, layout, gap);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${format && format !== "a4" ? `etiquettes-${format}` : "etiquettes-produits"}.pdf"`);
     res.send(buffer);
@@ -341,10 +341,11 @@ export class ProductController {
     @Query("format") format: string | undefined,
     @Query("paper") paper: string | undefined,
     @Query("layout") layout: string | undefined,
+    @Query("gap") gap: string | undefined,
     @Res() res: Response,
   ) {
     const p = await this.productService.findOne(id);
-    const buffer = await buildProductLabels([{ id: p.id, ref: p.ref, productName: p.productName, description: p.description, PrixVente: p.PrixVente }], format, paper, layout);
+    const buffer = await buildProductLabels([{ id: p.id, ref: p.ref, productName: p.productName, description: p.description, PrixVente: p.PrixVente }], format, paper, layout, gap);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="etiquette-${(p.ref || p.id).replace(/[^\w-]/g, "")}.pdf"`);
     res.send(buffer);

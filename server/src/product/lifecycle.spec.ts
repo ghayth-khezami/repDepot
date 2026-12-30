@@ -122,6 +122,23 @@ describe("Label roll PDF (TSC TE200)", () => {
     const pdf: Buffer = buildLabelRollPdf([{ id: "id-1", ref: "D-1-01", productName: "Pull", description: null, PrixVente: 30 }], 40, 30, 72);
     expect(pdf.toString("latin1")).toMatch(/\/MediaBox \[0 0 204\.0\d* 85\.0\d*\]/);
   }, 30000);
+  it("sticker gap: page = label height + gap, one page per label", () => {
+    const { parseGap } = require("../common/label-roll-pdf");
+    expect(parseGap("3")).toBe(3);
+    expect(parseGap("99")).toBe(10);
+    expect(parseGap("abc")).toBe(0);
+    const pdf: Buffer = buildLabelRollPdf(
+      [1, 2].map((i) => ({ id: `id-${i}`, ref: `D-1-0${i}`, productName: `Article ${i}`, description: null, PrixVente: 20 })),
+      72,
+      40,
+      72,
+      null,
+      3,
+    );
+    const text = pdf.toString("latin1");
+    expect((text.match(/\/Type \/Page[^s]/g) ?? []).length).toBe(2);
+    expect(text).toMatch(/\/MediaBox \[0 0 204\.0\d* 121\.8\d*\]/);
+  }, 30000);
   it("custom layout: parsed, clamped, drawn; invalid → null", () => {
     const { parseLayout } = require("../common/label-roll-pdf");
     const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h, show: true, size: 8, align: "left", bold: false });

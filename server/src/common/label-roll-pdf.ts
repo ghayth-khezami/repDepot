@@ -195,25 +195,32 @@ function drawLabel(doc: any, p: QrCardProduct, w: number, h: number, ox = 0, lay
   }
 }
 
-/** One label per page; page = label size, or printer width × label height with the label centred. */
-export function buildLabelRollPdf(products: QrCardProduct[], w: number, h: number, paperW?: number | null, layout?: LabelLayout | null): Buffer {
+/** Gap between two stickers on the roll, in mm (0–10): the page is the sticker + this gap, so the printer feeds exactly one pitch. */
+export function parseGap(raw?: string | null): number {
+  const n = Number((raw ?? "").trim());
+  return Number.isFinite(n) && n > 0 ? Math.min(10, Math.round(n * 10) / 10) : 0;
+}
+
+/** One label per page; page = label size (+ gap below), or printer width × that with the label centred. */
+export function buildLabelRollPdf(products: QrCardProduct[], w: number, h: number, paperW?: number | null, layout?: LabelLayout | null, gap = 0): Buffer {
   const pw = paperW && paperW > w ? paperW : w;
+  const ph = h + gap;
   const ox = (pw - w) / 2;
-  const doc: any = createPdf({ unit: "mm", format: [pw, h], orientation: pw >= h ? "landscape" : "portrait" });
+  const doc: any = createPdf({ unit: "mm", format: [pw, ph], orientation: pw >= ph ? "landscape" : "portrait" });
   doc.setProperties({ title: `Étiquettes ${w}×${h} mm — Bébé-Dépôt` });
   if (!products.length) {
     doc.setFontSize(8);
     doc.text("Aucun produit", pw / 2, h / 2, { align: "center" });
   }
   products.forEach((p, i) => {
-    if (i > 0) doc.addPage([pw, h], pw >= h ? "landscape" : "portrait");
+    if (i > 0) doc.addPage([pw, ph], pw >= ph ? "landscape" : "portrait");
     drawLabel(doc, p, w, h, ox, layout);
   });
   return Buffer.from(doc.output("arraybuffer"));
 }
 
-/** A4 sheet of cards, or a label roll, depending on `format` ("a4" | "50x30"…) and the printer width `paper` ("72"). */
-export function buildProductLabels(products: QrCardProduct[], format?: string | null, paper?: string | null, layout?: string | null): Promise<Buffer> {
+/** A4 sheet of cards, or a label roll, depending on `format` ("a4" | "50x30"…), the printer width `paper` ("72") and the sticker `gap` ("3"). */
+export function buildProductLabels(products: QrCardProduct[], format?: string | null, paper?: string | null, layout?: string | null, gap?: string | null): Promise<Buffer> {
   const f = parseLabelFormat(format);
-  return f.kind === "roll" ? Promise.resolve(buildLabelRollPdf(products, f.w, f.h, parsePaperWidth(paper), parseLayout(layout, f.w, f.h))) : buildQrCardsPdf(products);
+  return f.kind === "roll" ? Promise.resolve(buildLabelRollPdf(products, f.w, f.h, parsePaperWidth(paper), parseLayout(layout, f.w, f.h), parseGap(gap))) : buildQrCardsPdf(products);
 }
